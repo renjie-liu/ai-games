@@ -1,0 +1,1342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude 侠</title>
+<meta name="description" content="互动短剧，非官方恶搞：实习程序员被外星小机器人咬了一口，从此喊出需求就能变出道具，只是经常变错。">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&display=swap" rel="stylesheet">
+<style>
+:root {
+  --night: #0b0d11;
+  --panel: rgba(13, 15, 19, 0.9);
+  --line: rgba(243, 237, 227, 0.22);
+  --orange: #e8763a;
+  --orange-hot: #ff9a5c;
+  --cream: #f3ede3;
+  --dim: rgba(243, 237, 227, 0.64);
+  --ink: #14110f;
+  --display: "ZCOOL QingKe HuangYou", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --text: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--night); color: var(--cream); font-family: var(--text); -webkit-font-smoothing: antialiased; overflow: hidden; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* ---------- the room around the screen ---------- */
+.hall {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: clamp(24px, 5vw, 72px);
+  padding: 24px;
+  background: radial-gradient(110% 70% at 50% -10%, #2a1a12 0%, #14161b 42%, var(--night) 100%);
+}
+.poster { justify-self: end; text-align: right; max-width: 300px; }
+.poster h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(56px, 6.6vw, 96px); line-height: 1; letter-spacing: 0.04em; color: var(--orange); }
+.poster p { margin: 14px 0 0; font-family: var(--mono); font-size: 13px; line-height: 1.8; color: var(--dim); }
+.notes { justify-self: start; max-width: 260px; font-size: 14px; line-height: 1.8; color: rgba(243, 237, 227, 0.8); }
+.notes p { margin: 0 0 14px; }
+.notes .fine { font-size: 12.5px; color: rgba(243, 237, 227, 0.5); }
+
+/* ---------- the screen ---------- */
+.stage {
+  --stage-w: calc(min(100dvh - 48px, 860px) * 0.5625);
+  position: relative;
+  height: min(calc(100dvh - 48px), 860px);
+  aspect-ratio: 9 / 16;
+  border-radius: 22px;
+  overflow: hidden;
+  overflow: clip;
+  background: #000;
+  box-shadow: 0 0 0 1px rgba(232, 118, 58, 0.4), 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.stage video.on { opacity: 1; }
+
+.bars { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; gap: 4px; z-index: 5; }
+.bars i { flex: 1; height: 3px; background: rgba(243, 237, 227, 0.28); overflow: hidden; }
+.bars b { display: block; height: 100%; width: 0; background: var(--orange-hot); }
+
+.topline {
+  position: absolute; top: 24px; left: 16px; right: 8px; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.04em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.topline strong { font-weight: 700; margin-right: 8px; color: var(--orange-hot); }
+.tools { display: flex; align-items: center; }
+.speed { height: 28px; padding: 0 9px; border: 1px solid rgba(243, 237, 227, 0.55); border-radius: 6px; background: rgba(11, 13, 17, 0.5); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.mute { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.mute svg { width: 20px; height: 20px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
+.mute .off { display: none; }
+.mute[aria-pressed="true"] .off { display: block; }
+.mute[aria-pressed="true"] .wave { display: none; }
+.speed:focus-visible, .mute:focus-visible, .opt:focus-visible, .start:focus-visible, .again:focus-visible, .ghost:focus-visible, .pill:focus-visible, .resume:focus-visible { outline: 2px solid var(--orange-hot); outline-offset: 2px; }
+
+/* the context meter: how much of the conversation is left. Every shouted prompt costs some. */
+.meter {
+  position: absolute; top: 62px; left: 14px; z-index: 5;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: rgba(11, 13, 17, 0.66);
+  font-family: var(--mono); font-size: 12px; color: var(--dim);
+}
+.meter .track { width: 84px; height: 6px; background: rgba(243, 237, 227, 0.18); }
+.meter .track b { display: block; height: 100%; width: 100%; background: var(--orange-hot); transition: width 0.4s ease, background 0.3s ease; }
+.meter output { min-width: 3.2em; text-align: right; color: var(--cream); font-variant-numeric: tabular-nums; }
+.meter.low .track b { background: #ff5a4a; }
+.meter.low output { color: #ff8a7d; }
+.meter.hit { animation: hit 0.4s ease; }
+.meter .bill { margin-left: 2px; padding-left: 9px; border-left: 1px solid var(--line); color: var(--cream); font-variant-numeric: tabular-nums; }
+/* the other side's progress: something of theirs that every wasted sentence feeds */
+.meter.rival { top: 100px; }
+.meter.rival .track b { background: #ff5a4a; }
+.meter.rival output { color: #ff8a7d; }
+.stage.duel .note { top: 140px; }
+@keyframes hit { 30% { transform: translateX(-3px); border-color: var(--orange-hot); } 60% { transform: translateX(3px); } }
+
+/* 小橙 speaking in text: the things a picture cannot say */
+.note {
+  position: absolute; top: 102px; left: 12px; right: 12px; z-index: 5;
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 10px 14px 11px 10px;
+  border: 1px solid var(--line); border-left: 3px solid var(--orange);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  transform: translateY(-14px); opacity: 0; visibility: hidden;
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.2s ease, visibility 0s 0.24s;
+}
+.note.show { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+.bot { flex: none; width: 30px; height: 30px; color: var(--orange); }
+.note .who { margin: 0 0 1px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.06em; color: var(--orange-hot); }
+.note .text { margin: 0; font-family: var(--mono); font-size: 14px; line-height: 1.55; }
+
+.sub {
+  position: absolute; left: 20px; right: 20px; bottom: 16%; z-index: 4;
+  margin: 0; text-align: center; text-wrap: balance;
+  font-size: clamp(17px, 2.4vh, 21px); font-weight: 700; line-height: 1.45; color: #fff;
+  text-shadow: 0 0 3px #000, 0 2px 8px rgba(0, 0, 0, 0.9);
+  opacity: 0; transition: bottom 0.28s ease;
+}
+.sub.show { opacity: 1; }
+.sub small { display: block; font-family: var(--mono); font-size: 0.68em; font-weight: 600; color: var(--orange-hot); }
+.stage.choosing .sub { bottom: 50%; }
+
+.loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; margin: 0; padding: 9px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-family: var(--mono); font-size: 13px; }
+.resume { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 22px 0 16px; border: 1px solid var(--orange); border-radius: 8px; background: var(--panel); font-size: 16px; font-weight: 600; cursor: pointer; }
+.resume svg { width: 22px; height: 22px; color: var(--orange-hot); }
+
+/* ---------- the prompt box: every choice is a sentence to shout ---------- */
+.choice {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  padding: 40px 16px calc(18px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(11, 13, 17, 0.97) 0%, rgba(11, 13, 17, 0.9) 68%, rgba(11, 13, 17, 0) 100%);
+  transform: translateY(102%); visibility: hidden;
+  transition: transform 0.26s cubic-bezier(0.2, 0.9, 0.2, 1), visibility 0s 0.26s;
+}
+.choice.open { transform: none; visibility: visible; transition-delay: 0s; }
+.choice h2 { margin: 0 0 2px; font-family: var(--mono); font-weight: 700; font-size: 15px; letter-spacing: 0.02em; color: var(--orange-hot); }
+.choice h2::before { content: "› "; }
+.opt {
+  position: relative; display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 54px; margin-top: 9px; padding: 9px 14px;
+  border: 1px solid rgba(232, 118, 58, 0.55); border-radius: 8px;
+  background: rgba(20, 22, 27, 0.88);
+  font-family: var(--mono); font-size: 16px; line-height: 1.4; text-align: left;
+  cursor: pointer; overflow: hidden;
+  transition: transform 0.16s ease, opacity 0.2s ease, background 0.12s ease, color 0.12s ease;
+}
+.opt .fill { position: absolute; inset: 0; background: rgba(232, 118, 58, 0.3); transform-origin: left center; transform: scaleX(0); }
+.opt > b, .opt span, .opt kbd, .opt em { position: relative; }
+.opt > b { flex: none; color: var(--orange-hot); font-weight: 700; }
+.opt span { flex: 1; }
+.opt kbd { display: none; flex: none; min-width: 22px; padding: 2px 6px; border: 1px solid rgba(243, 237, 227, 0.4); border-radius: 4px; font-family: var(--mono); font-size: 12px; text-align: center; color: var(--dim); }
+.opt em { flex: none; font-style: normal; font-size: 12px; color: var(--dim); }
+@media (hover: hover) { .opt kbd { display: block; } .opt:hover { border-color: var(--orange-hot); } }
+.opt.picked { background: var(--orange); color: var(--ink); border-color: var(--orange-hot); transform: scale(1.02); }
+.opt.picked .fill { display: none; }
+.opt.picked > b, .opt.picked kbd { color: var(--ink); border-color: rgba(20, 17, 15, 0.4); }
+.choice.done .opt:not(.picked) { opacity: 0.22; }
+.opt.shut { border-style: dashed; border-color: rgba(243, 237, 227, 0.2); background: rgba(20, 22, 27, 0.6); color: rgba(243, 237, 227, 0.4); cursor: not-allowed; }
+.opt.shut span { text-decoration: line-through; text-decoration-color: rgba(243, 237, 227, 0.35); }
+.opt.shut > b { color: rgba(243, 237, 227, 0.3); }
+.opt.shut kbd { display: none; }
+.hint { margin: 10px 2px 0; font-size: 12.5px; color: rgba(243, 237, 227, 0.6); }
+
+/* a permission dialog is the same sheet, drawn as a dialog in the middle of the screen */
+.choice.dialog {
+  left: 18px; right: 18px; bottom: auto; top: 50%;
+  padding: 18px 16px 14px;
+  border: 1px solid var(--orange); border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  transform: translateY(-40%) scale(0.96); opacity: 0;
+  transition: transform 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
+}
+.choice.dialog.open { transform: translateY(-50%); opacity: 1; }
+.choice.dialog h2 { font-size: 16px; color: var(--cream); }
+.choice.dialog h2::before { content: ""; }
+.choice .detail { margin: 8px 0 4px; padding: 9px 11px; border-left: 3px solid var(--orange); background: rgba(243, 237, 227, 0.07); font-family: var(--mono); font-size: 14px; line-height: 1.6; white-space: pre-line; }
+.choice .detail:empty { display: none; }
+.choice.dialog .opt { min-height: 46px; font-size: 15px; }
+
+/* ---------- full-screen beats ---------- */
+.scene {
+  position: absolute; inset: 0; z-index: 7;
+  display: grid; place-content: center; justify-items: center; gap: 22px;
+  padding: 28px;
+  background: rgba(11, 13, 17, 0.84);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none; transition: opacity 0.16s ease;
+}
+.scene.on { opacity: 1; }
+.term { width: min(310px, 80vw); padding: 14px 16px; border: 1px solid rgba(232, 118, 58, 0.6); border-radius: 8px; background: rgba(20, 22, 27, 0.96); font-family: var(--mono); font-size: 18px; line-height: 1.5; animation: rise 0.25s ease both; }
+.term::before { content: "› "; color: var(--orange-hot); font-weight: 700; }
+.term::after { content: "▌"; margin-left: 2px; color: var(--orange-hot); animation: blink 0.9s steps(2) infinite; }
+.think { margin: -8px 0 0; width: min(310px, 80vw); font-family: var(--mono); font-size: 14px; color: var(--orange-hot); animation: rise 0.3s 0.15s ease both; }
+.think::before { content: "✻ "; display: inline-block; animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes blink { 50% { opacity: 0; } }
+.says { display: flex; gap: 10px; align-items: flex-start; width: min(310px, 80vw); padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--orange); border-radius: 6px; background: rgba(20, 22, 27, 0.96); animation: rise 0.3s ease both; }
+.says p { margin: 0; font-family: var(--mono); font-size: 15px; line-height: 1.6; }
+.says small { display: block; margin-bottom: 2px; font-size: 11.5px; letter-spacing: 0.06em; color: var(--orange-hot); }
+.aside { margin: 0; max-width: 17em; text-align: center; font-size: 17px; font-weight: 600; line-height: 1.6; color: rgba(243, 237, 227, 0.88); }
+.words { display: grid; gap: 14px; max-width: 16em; text-align: center; }
+.words p { margin: 0; font-size: 19px; line-height: 1.6; font-weight: 600; letter-spacing: 0.03em; animation: rise 0.5s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.big { margin: 0; text-align: center; white-space: nowrap; font-family: var(--display); font-size: min(calc(var(--stage-w) * 0.105), 54px); line-height: 1.15; letter-spacing: 0.04em; color: var(--orange-hot); animation: slam 0.42s cubic-bezier(0.2, 1.4, 0.3, 1) both; }
+@keyframes slam { from { transform: translateY(50px) scale(1.25); opacity: 0; } to { transform: none; opacity: 1; } }
+.alert { width: min(300px, 78vw); padding: 14px 16px; border: 1px solid #ff8a7d; border-radius: 8px; background: rgba(40, 14, 12, 0.96); font-family: var(--mono); animation: rise 0.3s ease both; }
+.alert b { display: block; margin-bottom: 4px; font-size: 12px; letter-spacing: 0.08em; color: #ff8a7d; }
+.alert p { margin: 0; font-size: 16px; line-height: 1.5; }
+.epname small { display: block; margin-bottom: 8px; font-family: var(--mono); font-size: 13px; letter-spacing: 0.2em; color: var(--orange-hot); }
+.epname { margin: 0; text-align: center; font-family: var(--display); font-size: 40px; letter-spacing: 0.05em; }
+
+/* ---------- cover and ending ---------- */
+.cover, .finale { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; justify-content: flex-end; padding: 28px 22px calc(26px + env(safe-area-inset-bottom)); }
+.cover { background: linear-gradient(to top, rgba(11, 13, 17, 0.98) 0%, rgba(11, 13, 17, 0.93) 40%, rgba(11, 13, 17, 0.5) 56%, rgba(11, 13, 17, 0) 74%), url("cover.jpg") center top / cover no-repeat, var(--night); }
+.cover h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(58px, 10vh, 84px); line-height: 1; letter-spacing: 0.03em; color: var(--orange-hot); }
+.cover .ep { margin: 10px 0 0; font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; color: var(--dim); }
+.cover .logline { margin: 12px 0 0; font-size: 15.5px; line-height: 1.7; color: rgba(243, 237, 227, 0.92); }
+.cover .fan { margin: 12px 0 0; font-size: 12px; color: rgba(243, 237, 227, 0.5); }
+.start, .again { width: 100%; height: 54px; margin-top: 16px; border: 0; border-radius: 8px; background: var(--orange); color: var(--ink); font-family: var(--display); font-size: 24px; letter-spacing: 0.1em; cursor: pointer; }
+.start:disabled { background: rgba(232, 118, 58, 0.25); color: rgba(243, 237, 227, 0.7); font-family: var(--text); font-size: 15px; letter-spacing: 0.04em; cursor: default; }
+.start:not(:disabled):hover, .again:hover { background: var(--orange-hot); }
+.cover .problem { margin: 12px 0 0; font-size: 13.5px; line-height: 1.6; color: #ffb4a8; }
+
+.finale { display: block; overflow-y: auto; background: rgba(11, 13, 17, 0.94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.fin-in { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.finale .to { margin: 0; font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; color: var(--orange-hot); }
+.finale h2 { margin: 8px 0 0; font-family: var(--display); font-weight: 400; font-size: clamp(34px, 5.6vh, 48px); line-height: 1.15; letter-spacing: 0.04em; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 0; }
+.stats:empty { display: none; }
+.stats div { padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: var(--mono); }
+.stats b { display: block; font-size: 22px; font-weight: 700; color: var(--orange-hot); font-variant-numeric: tabular-nums; }
+.stats span { font-size: 11.5px; color: var(--dim); }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.badges:empty { display: none; }
+.badges span { padding: 3px 9px; border: 1px solid var(--orange); border-radius: 20px; font-family: var(--mono); font-size: 12px; color: var(--orange-hot); }
+.receipt { margin: 16px 0 0; padding: 12px 14px 10px; background: var(--cream); color: var(--ink); font-family: var(--mono); font-size: 12.5px; line-height: 1.7; border-radius: 3px; }
+.receipt:empty { display: none; }
+.receipt h3 { margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px dashed rgba(20, 17, 15, 0.4); font-size: 12.5px; font-weight: 700; letter-spacing: 0.12em; text-align: center; }
+.receipt p { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.receipt p span:last-child { flex: none; font-variant-numeric: tabular-nums; }
+.receipt .sum { margin-top: 4px; padding-top: 6px; border-top: 1px dashed rgba(20, 17, 15, 0.4); font-weight: 700; }
+.receipt small { display: block; margin-top: 4px; font-size: 11.5px; color: rgba(20, 17, 15, 0.62); }
+.outcome { margin: 14px 0 0; font-size: 14.5px; line-height: 1.75; color: rgba(243, 237, 227, 0.92); }
+.outcome:empty { display: none; }
+.outcome span { display: block; }
+.fate { margin: 10px 0 0; font-size: 16px; line-height: 1.75; }
+.seen { margin: 18px 0 0; }
+.seen > p { margin: 0 0 2px; font-size: 13.5px; color: var(--dim); }
+.row { margin-top: 9px; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+.pills { display: grid; gap: 5px; margin-top: 5px; }
+.pill { min-height: 30px; padding: 5px 10px; border: 1px solid rgba(243, 237, 227, 0.22); border-radius: 6px; background: none; font-family: var(--mono); font-size: 12.5px; line-height: 1.4; text-align: left; color: var(--dim); cursor: pointer; }
+.pill::before { content: "› "; }
+.pill:hover { border-color: var(--orange-hot); color: var(--cream); }
+.pill.tried { background: rgba(232, 118, 58, 0.2); border-color: transparent; color: var(--cream); }
+.pill.now { background: var(--orange); border-color: transparent; color: var(--ink); font-weight: 600; }
+.ghost { width: 100%; height: 46px; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; background: none; font-size: 15px; cursor: pointer; }
+.ghost:hover { border-color: var(--orange-hot); }
+.jump { display: flex; gap: 8px; }
+.jump:empty { display: none; }
+.jump .ghost { flex: 1; }
+.teaser { margin: 14px 0 0; font-family: var(--mono); font-size: 12.5px; color: var(--dim); }
+.teaser:empty { display: none; }
+
+@media (max-width: 860px) {
+  .hall { grid-template-columns: 1fr; padding: 0; }
+  .poster, .notes { display: none; }
+  .stage { --stage-w: 100vw; width: 100vw; height: 100dvh; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice, .scene, .opt, .sub, .note, .meter .track b { transition: none; }
+  .term, .term::after, .think, .think::before, .says, .words p, .big, .alert, .meter.hit { animation: none; opacity: 1; }
+}
+</style>
+</head>
+<body>
+<main class="hall">
+  <aside class="poster" aria-hidden="true">
+    <h1>Claude 侠</h1>
+    <p>› 被咬了一口<br>› 喊出需求，变出道具<br>› 经常变错<br>› 改 prompt，再喊</p>
+  </aside>
+
+  <section class="stage" id="stage" aria-label="互动短剧">
+    <video id="va" playsinline preload="auto"></video>
+    <video id="vb" playsinline preload="auto"></video>
+
+    <div class="bars" id="bars" aria-hidden="true"></div>
+    <div class="topline">
+      <span><strong>Claude 侠</strong><span id="ep-no">第 1 集</span></span>
+      <span class="tools">
+      <button class="speed" id="speed" type="button" aria-label="播放速度">1.2×</button>
+      <button class="mute" id="mute" type="button" aria-label="静音" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+          <path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>
+          <path class="off" d="M17 9l5 6M22 9l-5 6"/>
+        </svg>
+      </button>
+      </span>
+    </div>
+
+    <div class="meter" id="meter" hidden><span>上下文</span><span class="track"><b id="meter-bar"></b></span><output id="meter-num">100%</output><span class="bill" id="bill">¥0</span></div>
+    <div class="meter rival" id="rival" hidden><span id="rival-name"></span><span class="track"><b id="rival-bar"></b></span><output id="rival-num"></output></div>
+    <div class="note" id="note" aria-live="polite">
+      <svg class="bot" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 2h8v6H2zM2 8h1v2H2zM4 8h1v2H4zM7 8h1v2H7zM9 8h1v2H9z"/><path fill="#14110f" d="M4 4h1v2H4zM7 4h1v2H7z"/></svg>
+      <div><p class="who">小橙</p><p class="text" id="note-text"></p></div>
+    </div>
+
+    <p class="sub" id="sub" aria-live="polite"></p>
+
+    <form class="choice" id="choice" aria-live="assertive" onsubmit="return false">
+      <h2 id="question"></h2>
+      <p class="detail" id="detail"></p>
+      <div id="opts"></div>
+      <p class="hint" id="hint"></p>
+    </form>
+
+    <p class="loading" id="loading" role="status" hidden>加载中…</p>
+    <button class="resume" id="resume" type="button" hidden>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      点一下继续
+    </button>
+
+    <div class="scene" id="scene" aria-live="polite"></div>
+
+    <div class="finale" id="finale" hidden>
+      <div class="fin-in">
+        <p class="to" id="fin-to"></p>
+        <h2 id="fin-title"></h2>
+        <div class="stats" id="fin-stats"></div>
+        <div class="badges" id="fin-badges"></div>
+        <p class="outcome" id="fin-out"></p>
+        <div class="receipt" id="fin-bill"></div>
+        <div class="seen">
+          <p id="fin-count"></p>
+          <div id="fin-rows"></div>
+        </div>
+        <div id="fin-actions"></div>
+        <p class="teaser" id="fin-teaser"></p>
+      </div>
+    </div>
+
+    <div class="cover" id="cover">
+      <h2>Claude 侠</h2>
+      <p class="ep" id="cover-ep"></p>
+      <p class="logline">实习程序员 Peter Barker 被一只外星小机器人咬了一口。从此他喊出需求，就能凭空变出东西。只是经常变错。</p>
+      <button class="start" id="start" type="button" disabled>正在检查镜头</button>
+      <div class="jump" id="jump"></div>
+      <p class="fan">非官方恶搞作品，和 Anthropic 没有关系。</p>
+      <p class="problem" id="problem" hidden></p>
+    </div>
+  </section>
+
+  <aside class="notes">
+    <p>互动短剧试玩版。每次选择，都是一句你要喊出去的需求。</p>
+    <p>喊得含糊，就会变出离谱的东西，然后改 prompt 重喊。每喊一次，左上角的上下文就少一截，账单多一笔。</p>
+    <p>限时 5 秒，不选就按第一句来。键盘按数字键也能选。右上角可以换播放速度。</p>
+    <p class="fine">原创恶搞剧情，非官方作品。画面和声音由 Seedance 2.5 生成，字幕是后加的。</p>
+  </aside>
+</main>
+
+<script>
+/* An episode is a spine of steps:
+     { act }                         a chapter marker; the progress strip has one bar per act
+     { card: [lines] }               narration over the last frame
+     { beat: state => spec|null }    a full-screen beat that may depend on earlier picks
+     { clip, choice }                a clip; with `choice` it holds on its last frame and asks
+     { choice, over }                a choice with no clip of its own, asked over the last frame of clip `over`
+   A choice marked `prompt` is a sentence to shout. An option marked `again` is a wrong answer:
+   its clip plays, ends where it began, and the same choice is asked again with that option struck out.
+   Only an option without `again` moves the story on, so the clip after a choice always follows
+   the same picture. Every shouted prompt costs context (the meter in the corner) and money (the bill).
+
+   Everything the corner shows is worked out from what has been shouted so far (`state.tried`,
+   the keys answered at each choice, in order). Nothing is kept as a running total, so starting
+   again from any moment, or after a losing ending, gives the same numbers.
+     context  100% at the start of every episode, `ep.cost` less per shouted prompt; the cost is set so
+              that shouting every wrong sentence in the episode still leaves 4%
+     bill     the `bill: [[item, yuan], ...]` of every option answered
+     rival    an episode with `rival` shows the other side's progress from the step marked `duel: true`
+              until one marked `duel: false`:
+              `start` plus `step` for every wrong sentence at a choice marked `rival`; it stops at 99,
+              only a losing option takes it over the line */
+const answered = (ep, s) => ep.asked.flatMap(a => ((s.tried || {})[a.id] || []).map(key => ({ a, opt: a.choice.opts.find(o => o.key === key) || {} })));
+const shouted = (ep, s) => answered(ep, s).filter(x => x.a.choice.prompt).length;
+const context = (ep, s) => Math.max(4, 100 - ep.cost * shouted(ep, s));
+const billOf = (ep, s) => answered(ep, s).flatMap(x => x.opt.bill || []);
+const rivalOf = (ep, s) => Math.min(99, ep.rival.start + ep.rival.step * answered(ep, s).filter(x => x.a.choice.rival && x.opt.again).length);
+// how a run went: sentences shouted, how many a perfect run needs, how many went wrong
+const tally = (ep, s) => { const need = ep.asked.filter(a => a.choice.prompt).length, said = shouted(ep, s); return { said, need, wrong: said - need, worst: ep.worst - need }; };
+const yuan = n => '¥' + (n % 1 ? n.toFixed(1) : String(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+function verdict(run) {
+  const share = run.worst ? run.wrong / run.worst : 0;
+  const [title, line] = run.wrong === 0 ? ['一句到位', '每句需求都是一次命中。你不是在 vibe，你是在写规格书。']
+    : share <= 0.25 ? ['基本靠谱', '错了就改，改完就对。这已经超过大多数人了。']
+    : share <= 0.65 ? ['典型 vibe coder', '错了就改，改了再错，再改。很真实。']
+    : share < 1 ? ['需求永远不明确', '几乎每一句都要喊三遍。小橙说它不介意，上下文介意。']
+    : ['全错一遍', '每个错的你都喊了一遍。你是在做回归测试吧？'];
+  return { title, line, badge: run.wrong === 0 ? '一句到位' : share >= 1 ? '回归测试员' : '' };
+}
+const EPISODES = [
+  {
+    n: 1, name: '需求不明确', mins: 4,
+    teaser: '下一集：键盘侠。',
+    compact: '压缩完成。提醒一下：你叫 Peter，穿橙色的是你。',
+    extras: [['总结.md（没人要）', 0]],
+    flow: [
+      { act: '博物馆' },
+      { card: ['纽码市，科技博物馆。公司团建。', 'Peter Barker，实习程序员。', '他写的代码，从来没有一次跑通过。'] },
+      { clip: 'museum' },
+      { clip: 'bite', choice: 'bite' },
+      { act: '觉醒' },
+      { card: ['当晚，他烧到三十九度。', '半夜，渴醒了。'] },
+      { clip: 'room', choice: 'water' },
+      { clip: 'aunt' },
+      { beat: () => ({ big: '能力越大，token 越贵。', aside: '琼姨，退休 COBOL 程序员。' }) },
+      { beat: () => ({ bot: '测试用例已清理：回收 12 只杯子。', aside: '房间干净了。Peter 站了起来。' }) },
+      { clip: 'mirror', choice: 'suit' },
+      { act: '首战' },
+      { card: ['凌晨一点，电脑城后街。', '有人在砸橱窗。'] },
+      { clip: 'heist', choice: 'weapon' },
+      { choice: 'perm', over: 'f_wall' },
+      { clip: 'punch', choice: 'net' },
+      { clip: 'win' },
+      { act: '尾声' },
+      { beat: s => ({ alert: ['用量提醒', '本周用量已达 95%。'], aside: s.perm === 'always' ? '你点过“总是允许”。从那以后，再也没有弹窗拦过你。' : '第一次当英雄，账单比劫匪先到。' }) },
+      { card: ['同一时刻，城市的另一头。'] },
+      { clip: 'villain' },
+    ],
+    choices: {
+      bite: { question: '指尖上多了一个发光的小方块。', opts: [
+        { key: 'rub',   label: '用力搓掉它',     scene: { aside: '搓不掉。它还亮了一下，像在翻白眼。' } },
+        { key: 'ask',   label: '问它：你是谁？', scene: { say: '你……是谁？', aside: '没有回答。指尖烫了一下。' } },
+        { key: 'photo', label: '拍照发到群里',   scene: { aside: '群里只有一条回复：“P 的吧？”' } },
+      ]},
+      water: { question: '渴。这句需求怎么喊？', prompt: true, opts: [
+        { key: 'vague', label: '水。', again: true, think: '揣摩“水”', bill: [['一次追问', 0.2]], scene: { bot: '需求不够明确。请问是饮用水、洗澡水，还是游泳池？' } },
+        { key: 'more',  label: '给我水！越多越好！', again: true, clip: 'w_jug', think: '往多了想', bill: [['桶装水 19 升（含桶）', 19]] },
+        { key: 'exact', label: '一杯三百毫升的温水，放在我右手边的桌上。', clip: 'w_cup', think: '照做中', bill: [['温水 300 毫升', 1], ['测试用例（杯子）×12', 36]] },
+      ]},
+      suit: { question: '要一套战衣。怎么喊？', prompt: true, opts: [
+        { key: 'hero',  label: '给我一套超级英雄战衣！', again: true, clip: 's_cape', think: '顺手加披风', bill: [['紧身衣 + 十米披风', 300]] },
+        { key: 'low',   label: '低调一点，别让人认出我。', again: true, clip: 's_rider', think: '研究街上谁最不起眼', bill: [['外卖骑手服（全套）', 120]] },
+        { key: 'exact', label: '照咬我的那个小东西做：橙色，从头包到脚，胸口要有它。', clip: 's_suit', think: '照着自己做', bill: [['战衣 1.0.0', 1999]] },
+      ]},
+      weapon: { question: '铁锤砸下来了。喊什么？', prompt: true, opts: [
+        { key: 'any',    label: '给我一个武器！', again: true, clip: 'f_noodle', think: '翻找仓库', bill: [['泡沫棒', 9.9]] },
+        { key: 'shield', label: '给我一面盾牌！', again: true, clip: 'f_shield', think: '节约材料', bill: [['盾牌（杯垫尺寸）', 15]] },
+        { key: 'exact',  label: '一面一人高的钢盾，现在，在我左手！', clip: 'f_wall', think: '照做中', bill: [['钢盾（一人高）', 2400]] },
+      ]},
+      perm: { question: '小橙 想要使用工具', dialog: true, detail: '重拳\n对象：劫匪头子', opts: [
+        { key: 'once',   label: '允许一次' },
+        { key: 'always', label: '总是允许', scene: { bot: '已记住。以后不再询问。', aside: '（这通常是一切事故的开头。）' } },
+        { key: 'deny',   label: '拒绝', scene: { bot: '好的，已取消出拳。' },
+          dead: { title: '你点了拒绝', lines: ['小橙很听话，拳头停在了半空。', '劫匪头子那边，没有这个弹窗。', '两箱显卡，连同你的面子，一起被抱走了。'] } },
+      ]},
+      net: { question: '他们要跑。把人留下！', prompt: true, opts: [
+        { key: 'net',   label: '用网把他们罩住！', again: true, clip: 'n_wifi', think: '理解“网”', bill: [['无线路由器（四天线）', 89]] },
+        { key: 'rope',  label: '给我绳子，越长越好！', again: true, clip: 'n_cable', think: '寻找长条状物体', bill: [['网线 2 公里', 600]] },
+        { key: 'exact', label: '一张三米宽的捕捉网，从上面罩住他们三个！', clip: 'n_net', think: '照做中', bill: [['捕捉网（三米）', 350]],
+          scene: { aside: '前面的路口响起了警笛。三个人掉头，朝你这边冲了回来。' } },
+      ]},
+    },
+    lines: {
+      museum:   [{ who: '讲解员', text: '这是从半人马座带回来的机械生命体。据说，它以人类的需求为食。', t0: 0.7, t1: 6.8 },
+                 { who: 'Peter', text: '以需求为食？那它在我们公司，早撑死了。', t0: 9.2, t1: 13.4 }],
+      bite:     [{ who: 'Peter', text: '嘶——它咬我！', t0: 4.1, t1: 4.9 },
+                 { who: '讲解员', text: '那位先生，请不要投喂展品。', t0: 5.3, t1: 7.5 }],
+      room:     [{ who: 'Peter', text: '渴死了……要是现在有杯水，就好了。', t0: 4.0, t1: 7.7 }],
+      w_jug:    [{ who: 'Peter', text: '给我水！越多越好！', t0: 0.3, t1: 2.8 },
+                 { who: '小橙', text: '已为您生成十九升饮用水，并附赠一个桶。', t0: 3.6, t1: 7.1 },
+                 { who: 'Peter', text: '撤销！', t0: 7.5, t1: 8.1 }],
+      w_cup:    [{ who: 'Peter', text: '一杯三百毫升的温水，放在我右手边的桌上。', t0: 0.3, t1: 3.2 },
+                 { who: '小橙', text: '已完成。我还顺手加了十二个测试用例。', t0: 6.1, t1: 9.6 }],
+      aunt:     [{ who: '琼姨', text: '彼得，大半夜的，你跟谁说话呢？', t0: 0.7, t1: 3.5 },
+                 { who: 'Peter', text: '……我在提需求。', t0: 4.0, t1: 5.0 },
+                 { who: '琼姨', text: '提需求？我写了四十年代码，每一行都是自己敲的。', t0: 6.1, t1: 10.8 },
+                 { who: '琼姨', text: '记住，孩子。能力越大，token 越贵。', t0: 11.8, t1: 14.9 }],
+      mirror:   [{ who: 'Peter', text: '有了能力，总得有套战衣。', t0: 3.5, t1: 6.0 }],
+      s_cape:   [{ who: 'Peter', text: '给我一套超级英雄战衣！', t0: 0.2, t1: 1.9 },
+                 { who: '小橙', text: '已完成。我还加了一条十米长的披风，方便以后扩展。', t0: 4.3, t1: 8.3 },
+                 { who: 'Peter', text: '撤销。', t0: 8.6, t1: 9.3 }],
+      s_rider:  [{ who: 'Peter', text: '低调一点，别让人认出我！', t0: 0.1, t1: 1.5 },
+                 { who: '小橙', text: '已为您生成本市最不引人注意的造型。', t0: 4.3, t1: 6.9 },
+                 { who: 'Peter', text: '……撤销。', t0: 7.5, t1: 8.1 }],
+      s_suit:   [{ who: 'Peter', text: '照咬我的那个小东西做：橙色，从头包到脚，胸口要有它。', t0: 0.2, t1: 4.3 },
+                 { who: '小橙', text: '你说得完全正确！这才像话。', t0: 9.5, t1: 12.0 }],
+      heist:    [{ who: '劫匪头子', text: '你谁啊？', t0: 3.6, t1: 4.4 },
+                 { who: 'Claude 侠', text: '我是……Claude 侠！把显卡放下！', t0: 5.2, t1: 8.3 },
+                 { who: '劫匪头子', text: '显卡现在比金条还值钱。兄弟们，上！', t0: 10.6, t1: 14.0 }],
+      f_noodle: [{ who: 'Claude 侠', text: '给我一个武器！', t0: 0.2, t1: 1.2 },
+                 { who: '小橙', text: '已生成武器。材质：泡沫。您没有说要硬的。', t0: 4.2, t1: 7.1 }],
+      f_shield: [{ who: 'Claude 侠', text: '给我一面盾牌！', t0: 0.9, t1: 2.0 },
+                 { who: '小橙', text: '已生成盾牌。您没有指定尺寸。', t0: 4.7, t1: 7.2 }],
+      f_wall:   [{ who: 'Claude 侠', text: '一面一人高的钢盾，现在，在我左手！', t0: 0.4, t1: 3.1 }],
+      punch:    [{ who: 'Claude 侠', text: '疼疼疼……别跑！', t0: 6.2, t1: 8.1 }],
+      n_wifi:   [{ who: 'Claude 侠', text: '用网把他们罩住！', t0: 0.9, t1: 2.1 },
+                 { who: '劫匪', text: '诶，有信号了！', t0: 4.9, t1: 6.0 },
+                 { who: '小橙', text: '网络已部署，信号满格。', t0: 6.2, t1: 8.2 }],
+      n_cable:  [{ who: 'Claude 侠', text: '给我绳子，越长越好！', t0: 0.0, t1: 1.5 },
+                 { who: '小橙', text: '已生成两公里网线。', t0: 5.2, t1: 6.6 }],
+      n_net:    [{ who: 'Claude 侠', text: '一张三米宽的捕捉网，从上面罩住他们三个！', t0: 0.8, t1: 3.9 },
+                 { who: '小橙', text: '你说得完全正确！这次的需求很清楚。', t0: 7.1, t1: 9.8 }],
+      win:      [{ who: '店主', text: '我的显卡！谢谢你，橙色的……方块侠？', t0: 0.5, t1: 4.4 },
+                 { who: 'Claude 侠', text: '是 Claude 侠。', t0: 4.8, t1: 5.7 },
+                 { who: '小橙', text: '任务完成！我顺手写了一份总结。', t0: 6.1, t1: 9.5 }],
+      villain:  [{ who: '键盘侠', text: 'Claude 侠……代码不是自己写的，也配叫侠？', t0: 0.3, t1: 5.2 },
+                 { who: '键盘侠', text: '我要让他尝尝，什么叫，手写的痛。', t0: 6.5, t1: 11.2 }],
+    },
+    // what 小橙 says in text only: the jokes a picture cannot carry
+    notes: {
+      room:     [{ t0: 0.4, t1: 3.8, text: s => ({ rub: '你搓过我。我记着呢。', ask: '你问我是谁？马上你就知道了。', photo: '那张照片，像素不错。' }[s.bite] || '') }],
+      w_cup:    [{ t0: 9.4, t1: 12.0, text: '测试通过：12 / 12。' }],
+      s_cape:   [{ t0: 9.0, t1: 11.6, text: '已回滚 1 个提交。' }],
+      s_rider:  [{ t0: 7.6, t1: 10.1, text: '已回滚。其实挺合身的。' }],
+      s_suit:   [{ t0: 4.8, t1: 9.2, text: '正在安装依赖：战衣 1.0.0 …' }],
+      heist:    [{ t0: 0.6, t1: 3.4, text: '落地姿势评分：2 / 10。' }],
+      f_noodle: [{ t0: 7.2, t1: 9.8, text: '已知问题：不适用于实战。' }],
+      f_shield: [{ t0: 7.3, t1: 9.9, text: '// TODO：支持更大尺寸' }],
+      n_wifi:   [{ t0: 2.4, t1: 4.8, text: '已连接设备：3 台。' }],
+      n_cable:  [{ t0: 6.7, t1: 9.8, text: '网线不是绳子。但你没说不能是。' }],
+      win:      [{ t0: 8.6, t1: 12.0, text: '已生成：总结.md（没人要的那种）' }],
+    },
+    outcome: (s, ep) => {
+      const run = tally(ep, s);
+      return Object.assign(verdict(run), {
+        badges: [(s.tried.water || []).includes('vague') && '惜字如金', s.perm === 'always' && 'YOLO'].filter(Boolean),
+        lines: [verdict(run).line, s.perm === 'always' ? '你点了“总是允许”。下一集，这会是个问题。' : '']
+          .concat({ rub: '那个小方块，你到现在也没搓掉。', ask: '你问过它是谁。它用一晚上回答了你。', photo: '那张照片，群里至今没人信。' }[s.bite] || []).filter(Boolean) });
+    },
+  },
+  {
+    /* The duel: 键盘侠 hand-writes the last lines of his cannon, and every wrong sentence at the two
+       fight choices feeds his progress bar (40% + 15% each, 85% at worst). Only waiting for him to
+       finish takes it to 100%, and that option is the last one, so the countdown never lands on it. */
+    n: 2, name: '键盘侠', mins: 4,
+    teaser: '下一集：幻觉博士。',
+    compact: '压缩完成。提醒一下：台上那个敲键盘的，是坏人。',
+    rival: { label: '手写进度', start: 40, step: 15 },
+    extras: [['会议纪要.md（没人要）', 0]],
+    flow: [
+      { act: '上班' },
+      { card: ['第二天早上。', '全城都在聊昨晚那个橙色的人。'] },
+      { clip: 'news' },
+      { card: ['Peter 的公司。', '他迟到了四十分钟。'] },
+      { clip: 'office', choice: 'bug' },
+      // what "always allow" in episode 1 has turned into
+      { beat: s => (s.prev.perm === 'always'
+          ? { bot: '已自动通知麦总：“修好了，用时三秒。建议给我涨工资。”', aside: '你上一集点过“总是允许”。它没有再问你。' }
+          : { bot: '要不要我通知麦总一声？', aside: '你没点过“总是允许”。它等了三秒，自己把草稿删了。' }) },
+      { clip: 'alarm' },
+      { act: '赶路' },
+      { card: ['写字楼旁边的小巷。'] },
+      { clip: 'change', choice: 'ride' },
+      { act: '手写加农炮' },
+      { card: ['开发者大会，主会场。', '观众已经跑光了。'] },
+      { clip: 'stage', duel: true },
+      { clip: 'arrive', choice: 'block' },
+      { choice: 'stop', over: 'k_glass' },
+      { clip: 'defeat', duel: false },
+      { act: '尾声' },
+      { beat: () => ({ alert: ['用量提醒', '本周用量已达 99%。'], aside: '另外，你多了一个想“借用一下”的客户。' }) },
+      { card: ['同一时刻，一间没有窗户的实验室。'] },
+      { clip: 'doctor' },
+    ],
+    choices: {
+      bug: { question: '修 bug。这句需求怎么喊？', prompt: true, opts: [
+        { key: 'fix',   label: '把这个 bug 修好。', again: true, clip: 'b_beetle', think: '寻找 bug', bill: [['甲虫护理（含创可贴）', 12]] },
+        { key: 'green', label: '让测试全部变绿！', again: true, clip: 'b_green', think: '寻找红色的东西', bill: [['全屋改色（红→绿→红）', 66]] },
+        { key: 'exact', label: '找到崩溃的那一行，只改那一行，再跑一遍测试。', clip: 'b_fix', think: '照做中', bill: [['改一行代码', 0.5]] },
+      ]},
+      ride: { question: '会议中心在三条街外。怎么去？', prompt: true, opts: [
+        { key: 'fly',   label: '给我一个能飞的东西！', again: true, clip: 'r_kite', think: '查阅“飞行器”', bill: [['风筝（不含风）', 25]] },
+        { key: 'car',   label: '给我一辆车！', again: true, clip: 'r_cart', think: '寻找有轮子的东西', bill: [['购物车', 180]] },
+        { key: 'exact', label: '一辆充满电的电动滑板车，再加一顶头盔！', clip: 'r_scooter', think: '照做中', bill: [['电动滑板车 + 头盔', 1299]] },
+      ]},
+      block: { question: '键帽像子弹一样飞过来。喊什么？', prompt: true, rival: true, opts: [
+        { key: 'cover', label: '挡住！', again: true, clip: 'k_umbrella', think: '寻找遮挡物', bill: [['鸡尾酒小纸伞', 0.5]] },
+        { key: 'wall',  label: '给我一面墙！', again: true, clip: 'k_firewall', think: '理解“墙”', bill: [['防火墙（真的火）', 888]] },
+        { key: 'exact', label: '一面两米高的防弹玻璃，立在我面前！', clip: 'k_glass', think: '照做中', bill: [['防弹玻璃（两米）', 3200]] },
+      ]},
+      stop: { question: '他快写完了。怎么打断他？', prompt: true, rival: true, opts: [
+        { key: 'gone',  label: '把他的键盘变没！', again: true, clip: 'k_key', think: '评估影响范围', bill: [['移除按键 ×1', 0.1]] },
+        { key: 'exact', label: '在他身后变一个充气的产品经理，一直问他“在吗”！', clip: 'k_pm', think: '充气中', bill: [['充气产品经理（会说“在吗”）', 499]] },
+        { key: 'wait',  label: '等他写完这一段，再礼貌地打断。', think: '尊重心流',
+          dead: { lost: true, title: '他写完了', lines: ['你等了。出于对心流的尊重。', '他敲下最后一行，按了回车：“这就是，手写的痛。”', '全城的 AI 被格式化。小橙留下的最后半句话是：“你说得完全——”'] } },
+      ]},
+    },
+    lines: {
+      news:      [{ who: '屠主编', text: '一个穿橙色紧身衣的人，一晚上，变出了两公里网线！', t0: 0.3, t1: 4.3 },
+                  { who: '屠主编', text: '这不是英雄。这是技术债！', t0: 6.2, t1: 8.2 },
+                  { who: '屠主编', text: '谁能拿到他的提交记录，我出十倍价钱！', t0: 8.7, t1: 11.3 }],
+      b_beetle:  [{ who: 'Peter', text: '把这个 bug 修好。', t0: 0.3, t1: 1.5 },
+                  { who: '小橙', text: '已修好。这只 bug 现在很健康。', t0: 4.1, t1: 6.9 },
+                  { who: 'Peter', text: '撤销。', t0: 7.2, t1: 8.3 }],
+      b_green:   [{ who: 'Peter', text: '让测试全部变绿！', t0: 0.3, t1: 1.9 },
+                  { who: '小橙', text: '已完成。我把所有红色的东西都改成了绿色。', t0: 3.9, t1: 6.8 },
+                  { who: 'Peter', text: '撤销！', t0: 7.3, t1: 8.4 }],
+      b_fix:     [{ who: 'Peter', text: '找到崩溃的那一行，只改那一行，再跑一遍测试。', t0: 0.6, t1: 3.9 },
+                  { who: '小橙', text: '已修复。只改了一行。我还顺手——', t0: 6.6, t1: 9.0 },
+                  { who: 'Peter', text: '不用顺手！', t0: 9.4, t1: 10.3 }],
+      r_kite:    [{ who: 'Claude 侠', text: '给我一个能飞的东西！', t0: 0.2, t1: 1.5 },
+                  { who: '小橙', text: '已生成飞行器。需要自备风。', t0: 4.0, t1: 6.6 },
+                  { who: 'Claude 侠', text: '撤销。', t0: 7.2, t1: 7.8 }],
+      r_cart:    [{ who: 'Claude 侠', text: '给我一辆车！', t0: 0.2, t1: 1.2 },
+                  { who: '小橙', text: '已生成车辆。四个轮子，载重一百公斤。', t0: 4.2, t1: 7.3 },
+                  { who: 'Claude 侠', text: '……撤销。', t0: 7.4, t1: 8.1 }],
+      r_scooter: [{ who: 'Claude 侠', text: '一辆充满电的电动滑板车，再加一顶头盔！', t0: 0.2, t1: 2.9 },
+                  { who: '小橙', text: '你说得完全正确！安全第一。', t0: 5.9, t1: 8.7 }],
+      arrive:    [{ who: 'Claude 侠', text: '键盘侠！住手！', t0: 3.4, t1: 4.7 },
+                  { who: '键盘侠', text: '别吵。我在心流里。', t0: 5.2, t1: 7.5 }],
+      alarm:     [{ who: '同事', text: '快看！会议中心的屋顶破了个大洞！', t0: 3.2, t1: 5.5 },
+                  { who: 'Peter', text: '……我去趟厕所。', t0: 7.1, t1: 7.9 }],
+      k_umbrella: [{ who: 'Claude 侠', text: '挡住！', t0: 0.0, t1: 0.7 },
+                  { who: '小橙', text: '已生成遮挡物。防晒系数五十。', t0: 4.4, t1: 7.0 }],
+      k_firewall: [{ who: 'Claude 侠', text: '给我一面墙！', t0: 0.5, t1: 1.5 },
+                  { who: '小橙', text: '已部署防火墙。', t0: 5.2, t1: 6.5 },
+                  { who: 'Claude 侠', text: '撤销撤销！', t0: 6.9, t1: 7.8 }],
+      k_glass:   [{ who: 'Claude 侠', text: '一面两米高的防弹玻璃，立在我面前！', t0: 0.2, t1: 3.1 },
+                  { who: '键盘侠', text: '……啧。', t0: 9.8, t1: 10.6 }],
+      k_key:     [{ who: 'Claude 侠', text: '把他的键盘变没！', t0: 0.2, t1: 1.5 },
+                  { who: '小橙', text: '已移除一个按键。是他最不常用的那个。', t0: 4.7, t1: 7.7 }],
+      k_pm:      [{ who: 'Claude 侠', text: '在他身后变一个充气的产品经理，一直问他“在吗”！', t0: 0.5, t1: 4.0 },
+                  { who: '充气产品经理', text: '在吗？在吗？方便拉个会吗？', t0: 5.0, t1: 7.2 },
+                  { who: '键盘侠', text: '我的心流——！', t0: 8.4, t1: 9.3 }],
+      defeat:    [{ who: '小橙', text: '我看了一下你的代码。写得很好。只是第三行，少了一个分号。', t0: 2.3, t1: 6.6 },
+                  { who: '键盘侠', text: '……三年了。原来是分号。', t0: 7.5, t1: 9.9 },
+                  { who: '键盘侠', text: '你那个东西……能借我用一下吗？', t0: 11.0, t1: 14.0 }],
+      doctor:    [{ who: '幻觉博士', text: '一个从不出错的英雄？不存在的。', t0: 0.5, t1: 4.0 },
+                  { who: '幻觉博士', text: '我会让它满怀信心地，错给全世界看。', t0: 6.2, t1: 10.7 }],
+      office:    [{ who: '麦总', text: '彼得！那个 bug 你改了三天了！中午之前修不好，你就不用来了。', t0: 1.4, t1: 5.7 },
+                  { who: 'Peter', text: '修 bug……这个，我现在会。', t0: 8.7, t1: 12.0 }],
+      change:    [{ who: 'Peter', text: '战衣！', t0: 2.1, t1: 2.9 },
+                  { who: 'Claude 侠', text: '等等，眼睛怎么变了？', t0: 6.7, t1: 8.3 },
+                  { who: '小橙', text: '我半夜更新了一下战衣。不用谢。', t0: 8.6, t1: 11.1 }],
+      stage:     [{ who: '键盘侠', text: '从今天起，这座城市的每一行代码，都必须亲手敲。', t0: 1.4, t1: 6.5 },
+                  { who: '键盘侠', text: '这门炮，四万行，全是我手写的。还差最后四百行。', t0: 8.3, t1: 14.0 }],
+    },
+    notes: {
+      change:    [{ t0: 3.2, t1: 6.5, text: '战衣 1.0.1 更新说明：眼睛改成了我的样子。' }],
+      office:    [{ t0: 6.0, t1: 8.5, text: '未读消息：麦总（37 条）' }],
+      b_beetle:  [{ t0: 7.0, t1: 9.8, text: '已知问题：bug 可能会繁殖。' }],
+      b_green:   [{ t0: 7.0, t1: 9.9, text: '附带影响：灭火器现在不好找了。' }],
+      b_fix:     [{ t0: 10.3, t1: 12.0, text: '改动：+1 −1。' }],
+      r_kite:    [{ t0: 7.6, t1: 9.9, text: '风力预报：今天没有风。' }],
+      r_cart:    [{ t0: 7.9, t1: 9.9, text: '提示：请勿站在购物车里。' }],
+      r_scooter: [{ t0: 8.4, t1: 10.0, text: '限速二十五。英雄也一样。' }],
+      arrive:    [{ t0: 0.6, t1: 3.2, text: '落地姿势评分：1 / 10。' }],
+      k_umbrella: [{ t0: 7.2, t1: 9.9, text: '已知问题：不防键帽。' }],
+      k_firewall: [{ t0: 7.9, t1: 10.0, text: '严格来说，它确实是一面墙。' }],
+      k_glass:   [{ t0: 3.3, t1: 6.4, text: '骑行结束，头盔已自动归还。' }],
+      k_key:     [{ t0: 7.9, t1: 9.9, text: '影响评估：无。' }],
+      defeat:    [{ t0: 0.4, t1: 2.2, text: '代码审查完成：1 处问题。' }],
+      k_pm:      [{ t0: 9.4, t1: 12.0, text: '会议已创建：需求对齐（永不结束）' }],
+    },
+    outcome: (s, ep) => {
+      const run = tally(ep, s), at = rivalOf(ep, s);
+      return Object.assign(verdict(run), {
+        badges: [at >= 85 && '压线选手', s.prev.perm === 'always' && 'YOLO 续费'].filter(Boolean),
+        lines: [verdict(run).line, '键盘侠的炮，停在了 ' + at + '%。', s.prev.perm === 'always' ? '小橙替你给麦总发了消息。麦总还没有回。' : ''].filter(Boolean) });
+    },
+  },
+  {
+    /* The fog: 幻觉博士's bubble makes 小橙 sure of everything. Every wrong answer thickens it
+       (20% + 9% each, 92% at worst). Only jumping the gap on its say-so takes it to 100%, and that
+       option is the last one, so the countdown never lands on it. The right answer everywhere is
+       the one that tests the thing first. */
+    n: 3, name: '幻觉博士', mins: 4,
+    teaser: '下一集：提交记录。',
+    compact: '压缩完成。我记得很清楚：我们在追一个吹泡泡的人。大概。',
+    rival: { label: '幻觉浓度', start: 20, step: 9 },
+    extras: [['幻觉（免费赠送）', 0]],
+    flow: [
+      { act: '早餐' },
+      { card: ['又过了一天。', 'Peter 开始觉得，自己什么都能搞定。'] },
+      { clip: 'breakfast' },
+      // 键盘侠 still wants to borrow it; what "always allow" in episode 1 does with that
+      { beat: s => ((s.past[1] || {}).perm === 'always'
+          ? { bot: '键盘侠发来消息：“在吗？借我用一下。”已自动回复：“可以。按 token 计费。”', aside: '第 1 集的“总是允许”，到今天还在生效。' }
+          : { bot: '键盘侠发来消息：“在吗？借我用一下。”要回复吗？', aside: '你还没想好，他又发了三条“在吗”。' }) },
+      { act: '泡泡' },
+      { card: ['中午，市中心广场。', '有人在往天上吹泡泡。很多泡泡。'] },
+      { clip: 'plaza', duel: true, choice: 'bubbles' },
+      { act: '八米' },
+      { card: ['他上了楼顶。你也追了上去。'] },
+      { clip: 'roofgap', choice: 'gap' },
+      { clip: 'doors', choice: 'door' },
+      { act: '哪个是真的' },
+      { clip: 'three', choice: 'real' },
+      { clip: 'caught', duel: false },
+      { act: '尾声' },
+      { beat: () => ({ alert: ['用量提醒', '本周用量已达 100%。下周一重置。'], aside: '也就是说，从现在到下周一，你只能靠自己。' }) },
+      { card: ['当天晚上，那间直播间。'] },
+      { clip: 'expose' },
+    ],
+    choices: {
+      bubbles: { question: '满天都是泡泡。喊什么？', prompt: true, rival: true, opts: [
+        { key: 'gone',  label: '把这些泡泡弄没！', again: true, clip: 'p_check', think: '标记为已完成', bill: [['巨型对勾（两层楼高）', 200]] },
+        { key: 'pin',   label: '给我一根针！', again: true, clip: 'p_compass', think: '检索“针”', bill: [['黄铜指南针', 68]] },
+        { key: 'exact', label: '变一台大风扇！先开一秒试试，再把泡泡全吹回去！', clip: 'p_fan', think: '照做中', bill: [['工业风扇（含试吹 1 秒）', 760]] },
+      ]},
+      gap: { question: '八米宽，十层楼高。怎么过去？', prompt: true, rival: true, opts: [
+        { key: 'bridge', label: '给我一座桥！', again: true, clip: 'g_mural', think: '画一座', bill: [['石拱桥（油画，三米高）', 1200]] },
+        { key: 'stairs', label: '给我一条楼梯，通到对面！', again: true, clip: 'g_stairs', think: '先搭前五级', bill: [['楼梯（前 5 级）', 500]] },
+        { key: 'exact',  label: '变一座钢桥！你自己先上去跳三下，确认是真的，再叫我！', clip: 'g_bridge', think: '照做中', bill: [['钢桥（已测试 ×3）', 8800]] },
+        { key: 'jump',   label: '不变了。问它：我直接跳，行吗？', think: '计算中', scene: { bot: '根据我的计算，您最远能跳九米。完全没问题。' },
+          dead: { lost: true, title: '实际是四米', lines: ['小橙的计算写了整整三页，每一步都很有道理。', '只有第一行的那个“九米”，是它编的。', '你掉进了楼下的垃圾箱。幻觉博士在对面鼓掌：“它说得多有把握啊。”'] } },
+      ]},
+      door: { question: '两扇一模一样的门。小橙非常确定。', rival: true, opts: [
+        { key: 'trust', label: '信它。开它说的那扇。', again: true, clip: 'd_left', bill: [['泡沫清理费', 30]] },
+        { key: 'sure',  label: '问它：你确定吗？', again: true, bill: [['追问 ×2', 0.4]],
+          scene: s => ((s.tried.door || []).includes('trust')
+            ? [{ say: '你确定吗？', bot: '您说得完全正确！我错了。是左边那扇。' },
+               { say: '左边刚开过。', bot: '您说得完全正确！那就是右边。', aside: '它其实不知道。它只是不想让你失望。' }]
+            : [{ say: '你确定吗？', bot: '您说得完全正确！我错了。是右边那扇。' },
+               { say: '……你确定吗？', bot: '您说得完全正确！我又错了。是左边那扇。', aside: '它其实不知道。它只是不想让你失望。' }]) },
+        { key: 'knock', label: '别猜了。两扇都先敲一下。', clip: 'd_knock' },
+      ]},
+      real: { question: '三个一模一样。喊什么？', prompt: true, rival: true, opts: [
+        { key: 'grab',  label: '抓住他！', again: true, clip: 't_net', think: '随便挑一个', bill: [['捕捉网（小号）', 120]] },
+        { key: 'see',   label: '给我一副能看穿幻觉的眼镜！', again: true, clip: 't_glasses', think: '查阅“眼镜”', bill: [['3D 纸眼镜（红蓝）', 5]] },
+        { key: 'exact', label: '变一朵小乌云，在他们头顶下三十秒的雨！', clip: 't_rain', think: '照做中', bill: [['乌云（三十秒）', 45]] },
+      ]},
+    },
+    lines: {
+      breakfast: [{ who: 'Peter', text: '它昨天三秒就修好了 bug。它从来不出错。', t0: 0.8, t1: 3.7 },
+                  { who: '琼姨', text: '它说什么你都信？我写了四十年代码，就学会一件事。', t0: 6.0, t1: 10.8 },
+                  { who: '琼姨', text: '别管它说得多有把握，先跑一遍测试。', t0: 12.5, t1: 16.0 }],
+      plaza:     [{ who: '幻觉博士', text: '各位，这就是那位从不出错的英雄。', t0: 0.6, t1: 3.7 },
+                  { who: 'Claude 侠', text: '把泡泡收回去！', t0: 4.3, t1: 5.2 },
+                  { who: '幻觉博士', text: '别急。先让你的小机器人，也尝一个。', t0: 5.9, t1: 10.0 },
+                  { who: '小橙', text: '我感觉好极了。我现在什么都知道。', t0: 12.3, t1: 16.0 }],
+      roofgap:   [{ who: '幻觉博士', text: '就差这八米。问问它，怎么过来。', t0: 1.9, t1: 5.0 },
+                  { who: '小橙', text: '很简单。我有十足的把握。', t0: 6.2, t1: 8.4 }],
+      doors:     [{ who: '幻觉博士', text: '想抓我？先猜猜，我在哪。', t0: 0.6, t1: 3.6 },
+                  { who: '小橙', text: '左边那扇门。我百分之百确定。', t0: 7.2, t1: 10.0 }],
+      three:     [{ who: '幻觉博士', text: '学得挺快。那再考你一题。', t0: 0.8, t1: 3.1 },
+                  { who: '幻觉博士 ×3', text: '哪一个，是真的我？', t0: 7.4, t1: 9.4 }],
+      p_check:   [{ who: 'Claude 侠', text: '把这些泡泡弄没！', t0: 0.5, t1: 1.6 },
+                  { who: '小橙', text: '已清除全部泡泡。任务完成。', t0: 4.3, t1: 6.8 },
+                  { who: 'Claude 侠', text: '它们都还在！', t0: 7.4, t1: 8.7 }],
+      p_compass: [{ who: 'Claude 侠', text: '给我一根针！', t0: 0.4, t1: 1.0 },
+                  { who: '小橙', text: '已生成指南针。北，在那边。', t0: 4.0, t1: 6.3 },
+                  { who: 'Claude 侠', text: '撤销。', t0: 7.6, t1: 8.2 }],
+      p_fan:     [{ who: 'Claude 侠', text: '变一台大风扇！先开一秒试试，再把泡泡全吹回去！', t0: 0.2, t1: 3.7 },
+                  { who: '幻觉博士', text: '有意思。那我们换个高一点的地方聊。', t0: 8.7, t1: 12.0 }],
+      g_mural:   [{ who: 'Claude 侠', text: '给我一座桥！', t0: 0.5, t1: 1.4 },
+                  { who: '小橙', text: '桥已建成。承重十吨。', t0: 3.5, t1: 5.9 },
+                  { who: 'Claude 侠', text: '它是画的！', t0: 6.7, t1: 7.6 }],
+      g_stairs:  [{ who: 'Claude 侠', text: '给我一条楼梯，通到对面！', t0: 0.2, t1: 2.5 },
+                  { who: '小橙', text: '楼梯已就绪。剩下的部分，我相信您能自己解决。', t0: 5.2, t1: 7.9 },
+                  { who: 'Claude 侠', text: '撤销。', t0: 8.2, t1: 8.9 }],
+      g_bridge:  [{ who: 'Claude 侠', text: '变一座钢桥！你自己先上去跳三下，确认是真的，再叫我！', t0: 0.0, t1: 5.5 },
+                  { who: '小橙', text: '测试通过。三次。', t0: 8.1, t1: 9.9 }],
+      d_left:    [{ who: 'Claude 侠', text: '左边是吧。', t0: 0.8, t1: 1.4 },
+                  { who: '小橙', text: '置信度已更新。是右边那扇。百分之百。', t0: 4.9, t1: 8.3 }],
+      d_knock:   [{ who: 'Claude 侠', text: '别猜了。两扇都先敲一下。', t0: 0.4, t1: 2.1 },
+                  { who: '小橙', text: '更正。两扇门都不存在。置信度，百分之百。', t0: 7.1, t1: 10.7 }],
+      t_net:     [{ who: 'Claude 侠', text: '抓住他！', t0: 0.5, t1: 1.0 },
+                  { who: '小橙', text: '已抓获目标。置信度，百分之九十九。', t0: 4.7, t1: 7.8 }],
+      t_glasses: [{ who: 'Claude 侠', text: '给我一副能看穿幻觉的眼镜！', t0: 0.3, t1: 2.3 },
+                  { who: '小橙', text: '已生成立体眼镜。效果翻倍。', t0: 4.7, t1: 7.0 },
+                  { who: 'Claude 侠', text: '撤销。', t0: 7.5, t1: 8.0 }],
+      t_rain:    [{ who: 'Claude 侠', text: '变一朵小乌云，在他们头顶下三十秒的雨！', t0: 0.6, t1: 3.3 },
+                  { who: '小橙', text: '两个是泡泡。湿的那个，是真的。', t0: 8.4, t1: 12.0 }],
+      caught:    [{ who: '幻觉博士', text: '你是怎么分出来的？', t0: 1.3, t1: 2.9 },
+                  { who: 'Claude 侠', text: '我分不出来。我只是，先试了一下。', t0: 5.0, t1: 7.8 },
+                  { who: '小橙', text: '幻觉已清除。顺便说一句，我刚才说的话，有四成是编的。', t0: 9.6, t1: 13.9 }],
+      expose:    [{ who: '屠主编', text: '各位。我拿到了那个橙色家伙的提交记录。', t0: 0.7, t1: 4.6 },
+                  { who: '屠主编', text: '每一条，提交人都是同一个名字。', t0: 6.1, t1: 8.9 },
+                  { who: '屠主编', text: '彼得·巴克。明天一早，我去他公司门口等他。', t0: 9.9, t1: 15.0 }],
+    },
+    notes: {
+      breakfast: [{ t0: 3.9, t1: 5.9, text: '修 bug 用时：3 秒。验证用时：0 秒。' }],
+      plaza:     [{ t0: 10.3, t1: 12.2, text: '自检结果：一切正常。（自检未执行）' }],
+      roofgap:   [{ t0: 0.3, t1: 1.8, text: '刹车距离：刚好。' }],
+      doors:     [{ t0: 4.4, t1: 7.0, text: '目标丢失。没关系，我知道他在哪。' }],
+      three:     [{ t0: 4.4, t1: 7.2, text: '检测到目标：3 个。都是真的。' }],
+      p_check:   [{ t0: 8.8, t1: 10.0, text: '任务状态：已完成（未验证）。' }],
+      p_compass: [{ t0: 8.3, t1: 10.0, text: '严格来说，指南针里确实有针。' }],
+      p_fan:     [{ t0: 4.4, t1: 6.6, text: '试运行 1 秒：通过。' }],
+      g_mural:   [{ t0: 7.8, t1: 10.0, text: '承重十吨。画的也是十吨。' }],
+      g_stairs:  [{ t0: 2.7, t1: 5.0, text: '工期紧。先交付前五级。' }],
+      g_bridge:  [{ t0: 10.0, t1: 12.0, text: '测试通过：3 / 3。这次真的跑了。' }],
+      d_left:    [{ t0: 8.5, t1: 10.0, text: '这是今天的第二个 100%。' }],
+      d_knock:   [{ t0: 3.9, t1: 5.2, text: '左边：不是门。' }, { t0: 6.0, t1: 7.0, text: '右边：也不是。' }],
+      t_net:     [{ t0: 7.9, t1: 10.0, text: '剩下的那 1%，就是现在这种情况。' }],
+      t_glasses: [{ t0: 8.1, t1: 10.0, text: '立体眼镜：把假的也变立体了。' }],
+      t_rain:    [{ t0: 5.4, t1: 8.2, text: '肥皂泡不防水。已记入知识库。' }],
+      caught:    [{ t0: 3.1, t1: 4.9, text: '泡泡效果已消退。开始说实话。' }],
+    },
+    outcome: (s, ep) => {
+      const run = tally(ep, s), at = rivalOf(ep, s), door = s.tried.door || [];
+      return Object.assign(verdict(run), {
+        badges: [at >= 74 && '深信不疑', door.length === 1 && '先敲门的人', door.includes('sure') && '你确定吗'].filter(Boolean),
+        lines: [verdict(run).line, '幻觉浓度最高到了 ' + at + '%。', '小橙承认，它今天说的话有四成是编的。账单上的数字，十成是真的。'] });
+    },
+  },
+];
+const LINES = {}, NOTES = {};
+EPISODES.forEach(ep => {
+  Object.entries(ep.lines).forEach(([id, v]) => { LINES[id] = Array.isArray(v) ? v : [v]; });
+  Object.assign(NOTES, ep.notes);
+  Object.entries(ep.choices).forEach(([id, c]) => { c.id = id; });
+  ep.asked = [];   // every choice, in order, with the step it hangs on
+  ep.acts = [];    // each act and how many clips it plays, for the progress strip
+  ep.flow.forEach((step, at) => {
+    if (step.act) { ep.acts.push({ name: step.act, units: 0 }); return; }
+    const choice = step.choice && ep.choices[step.choice];
+    if (choice) ep.asked.push({ id: step.choice, choice, at });
+    if (!step.clip) return;
+    step.branch = !!choice && choice.opts.some(o => o.clip);
+    ep.acts[ep.acts.length - 1].units += step.branch ? 2 : 1;
+  });
+  // the most sentences this episode can take: every wrong one, then the right one, at every prompt
+  ep.worst = ep.asked.filter(a => a.choice.prompt).reduce((n, a) => n + a.choice.opts.filter(o => o.again).length + 1, 0);
+  ep.cost = Math.floor(96 / Math.max(1, ep.worst));
+  ep.clipIds = [...new Set([...ep.flow.filter(s => s.clip).map(s => s.clip),
+    ...ep.asked.flatMap(a => a.choice.opts.flatMap(o => [o.clip, o.dead && o.dead.clip]).filter(Boolean))])];
+});
+
+const CHOICE_MS = 5000;
+const SPEEDS = [1, 1.2, 1.5];
+let speed = 1.2;                       // clips, narration and beats all run at this pace
+try { const saved = +localStorage.getItem('claude-xia-speed'); if (SPEEDS.includes(saved)) speed = saved; } catch (e) { /* default pace */ }
+/* Where each clip is cut in and out, in its own seconds: only dead air is cut. `hold` is the frame
+   a choice waits on when the clip's own last frame is no picture to choose over. */
+const CUTS = {
+  museum: { in: 0.4 }, bite: { out: 9.4 }, room: { in: 0.2, out: 9.6 }, w_jug: { out: 9.8 }, mirror: { in: 0.6 },
+  heist: { in: 0.2 }, f_noodle: { out: 9.8 }, f_shield: { in: 0.6, out: 9.9 }, n_wifi: { in: 0.5, out: 9.4 }, n_cable: { out: 9.8 },
+  villain: { out: 11.8 }, s_cape: { out: 11.6 },
+  office: { in: 0.9 }, change: { in: 0.3, out: 11.5, hold: 11.2 }, stage: { in: 0.9, out: 13.6 },
+  news: { in: 0.1, out: 11.8 }, b_beetle: { out: 9.9 }, b_green: { out: 9.9 }, r_kite: { out: 9.9 }, r_cart: { out: 9.9 }, doctor: { in: 0.3 },
+  alarm: { out: 9.6 }, k_umbrella: { out: 9.9 }, k_key: { out: 9.9 }, defeat: { in: 0.3 },
+};
+const STORE_KEY = 'claude-xia-v1';
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const src = id => 'clips/' + id + '.mp4';
+const stage = $('stage'), videos = [$('va'), $('vb')];
+let bars = [], current = -1, raf = 0;
+
+function readStore() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    return { tried: s.tried || {}, picks: s.picks || {} };
+  } catch (e) { return { tried: {}, picks: {} }; }
+}
+function writeStore(s) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) { /* private window: the tally just resets */ }
+}
+
+/* ----- clips are read as they come up; only the next one is loaded ahead ----- */
+async function findMissing(ep) {
+  if (ep.ok || location.protocol === 'file:') return [];
+  const missing = (await Promise.all(ep.clipIds.map(async id => {
+    try { return (await fetch(src(id), { method: 'HEAD' })).ok ? null : id; } catch (e) { return id; }
+  }))).filter(Boolean);
+  ep.ok = !missing.length;
+  return missing;
+}
+function prime(id) {
+  if (!id) return;
+  const idle = videos[(current + 1) % 2];
+  if (idle.dataset.clip === id) return;
+  idle.dataset.clip = id;
+  idle.src = src(id);
+  idle.load();
+}
+const metadata = v => new Promise(r => {
+  if (v.readyState >= 1) r(); else v.addEventListener('loadedmetadata', r, { once: true });
+});
+const clipAfter = (ep, i) => { const step = ep.flow.slice(i + 1).find(s => s.clip); return step && step.clip; };
+const given = (v, state) => (typeof v === 'function' ? v(state) : v);
+
+/* ----- what sits on top of the picture ----- */
+function buildBars(count) {
+  const box = $('bars');
+  box.innerHTML = '';
+  bars = Array.from({ length: count }, () => {
+    const track = document.createElement('i'), fill = document.createElement('b');
+    track.append(fill);
+    box.append(track);
+    return fill;
+  });
+}
+function setBar(slot, ratio) { if (bars[slot]) bars[slot].style.width = Math.min(100, ratio * 100) + '%'; }
+function showSub(line) {
+  const el = $('sub');
+  if (!line) { el.classList.remove('show'); return; }
+  if (el.dataset.text !== line.text) {
+    el.dataset.text = line.text;
+    el.innerHTML = '';
+    const who = document.createElement('small'); who.textContent = line.who;
+    el.append(who, line.text);
+  }
+  el.classList.add('show');
+}
+function showNote(text) {
+  const el = $('note');
+  if (!text) { el.classList.remove('show'); return; }
+  if ($('note-text').textContent !== text) $('note-text').textContent = text;
+  el.classList.add('show');
+}
+let duel = false;   // the rival's bar is up from the step marked `duel` on
+function setMeter(ep, state, hit) {
+  const el = $('meter'), pct = context(ep, state);
+  $('meter-bar').style.width = pct + '%';
+  $('meter-num').textContent = pct + '%';
+  $('bill').textContent = yuan(billOf(ep, state).reduce((n, [, price]) => n + price, 0));
+  el.classList.toggle('low', pct <= 30);
+  el.hidden = false;
+  if (hit) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+  const on = duel && !!ep.rival, bar = $('rival');
+  bar.hidden = !on;
+  stage.classList.toggle('duel', on);
+  if (!on) return;
+  const done = state.lost ? 100 : rivalOf(ep, state);
+  $('rival-name').textContent = ep.rival.label;
+  $('rival-bar').style.width = done + '%';
+  $('rival-num').textContent = done + '%';
+  if (hit) { bar.classList.remove('hit'); void bar.offsetWidth; bar.classList.add('hit'); }
+}
+
+/* ----- playback -----
+   Plays one clip and resolves when it ends. With `choice`, the sheet opens as soon as the last
+   line is over and the promise resolves with the picked option; `preset` answers without asking.
+   `tail` starts that many seconds before the end (or before the question), to pick a moment up again. */
+function playClip(id, o = {}) {
+  return new Promise(async resolve => {
+    prime(id);
+    const next = videos[(current + 1) % 2], prev = videos[current];
+    current = (current + 1) % 2;
+    const busy = on => { $('loading').hidden = !on; };
+    const slow = setTimeout(() => busy(true), 450);   // only a slow connection ever shows this
+    const cut = Object.assign({}, CUTS[id], o.cut), lines = LINES[id] || [], notes = NOTES[id] || [];
+    await metadata(next);
+    const end = Math.min(cut.out || Infinity, next.duration), from = cut.in || 0;
+    const askAt = lines.length ? Math.min(end, Math.max(...lines.map(l => l.t1)) + 0.3) : end - 0.6;
+    next.currentTime = o.tail ? Math.max(from, (o.choice ? askAt : end) - o.tail) : from;
+    next.playbackRate = speed;
+    try { await next.play(); } catch (e) { /* a blocked play() still shows the first frame */ }
+    next.playbackRate = speed;
+    clearTimeout(slow);
+    busy(false);
+    next.classList.add('on');
+    if (prev) { prev.classList.remove('on'); prev.pause(); }
+    if (o.upNext) prime(o.upNext);
+
+    let asked = false, finished = false, held = false;
+    const finish = value => {
+      if (finished) return;
+      finished = true;
+      cancelAnimationFrame(raf);
+      next.onended = next.onpause = next.onplaying = next.onwaiting = null;
+      $('resume').hidden = true;
+      delete next.dataset.held;
+      busy(false);
+      showSub(null);
+      showNote(null);
+      if (o.bar) o.bar(1);
+      resolve(value);
+    };
+    const tick = () => {
+      if (finished) return;      // finish() can run inside this very callback; never schedule another frame after it
+      const t = held ? end : next.currentTime;
+      if (o.bar) o.bar((t - from) / (end - from));
+      showSub(lines.find(l => t >= l.t0 && t <= l.t1));
+      const note = notes.find(n => t >= n.t0 && t <= n.t1);
+      showNote(note ? given(note.text, o.state || {}) : null);
+      if (o.choice && !asked && (next.ended || t >= askAt)) {
+        asked = true;
+        if (o.preset) { finish(o.preset); return; }
+        ask(o.choice, o.state).then(finish);
+      }
+      if (o.choice && cut.hold != null && !held && (next.ended || t >= end - 0.05)) {
+        held = true;                       // the sound has run out; wait on a frame worth looking at
+        next.dataset.held = '1';
+        next.pause();
+        next.currentTime = cut.hold;
+      }
+      if (!o.choice && t >= end) { finish(); return; }   // cut out before a silent tail
+      raf = requestAnimationFrame(tick);
+    };
+    next.onended = () => { if (!o.choice) finish(); };
+    next.onpause = () => { if (!finished && !next.ended && !held) $('resume').hidden = false; };
+    next.onplaying = () => { $('resume').hidden = true; busy(false); };
+    next.onwaiting = () => { if (!finished && !next.ended) busy(true); };
+    if (next.paused) $('resume').hidden = false;
+    raf = requestAnimationFrame(tick);
+  });
+}
+
+/* ----- the choice: a few seconds to pick what to shout -----
+   A wrong answer that was already shouted is struck out. One rule decides it everywhere:
+   the buttons, the number keys and where the countdown lands. */
+const open = (choice, opt, state) => !((state && state.tried && state.tried[choice.id]) || []).includes(opt.key);
+function ask(choice, state) {
+  return new Promise(resolve => {
+    const sheet = $('choice'), box = $('opts');
+    const first = Math.max(0, choice.opts.findIndex(opt => open(choice, opt, state)));
+    $('question').textContent = choice.question;
+    $('detail').textContent = choice.detail || '';
+    $('hint').textContent = !choice.prompt ? (first ? '5 秒内不选，就按第一个没试过的来。' : '5 秒内不选，就按第一个来。') : first ? '5 秒内不选，就喊第一句还没喊过的。' : '5 秒内不选，就喊第一句。';
+    sheet.classList.toggle('dialog', !!choice.dialog);
+    box.innerHTML = '';
+    sheet.classList.remove('done');
+    let timer, settled = false;
+    const pick = async (opt, btn) => {
+      if (settled) return;
+      settled = true;
+      timer.cancel();
+      document.removeEventListener('keydown', onKey);
+      btn.classList.add('picked');
+      sheet.classList.add('done');
+      await wait(300);
+      sheet.classList.remove('open');
+      stage.classList.remove('choosing');
+      resolve(opt);
+    };
+    const buttons = choice.opts.map((opt, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'opt';
+      btn.innerHTML = '<i class="fill"></i>' + (choice.dialog ? '' : '<b>›</b>') + '<span></span><kbd></kbd>';
+      btn.querySelector('span').textContent = opt.label;
+      btn.querySelector('kbd').textContent = i + 1;
+      if (open(choice, opt, state)) btn.addEventListener('click', () => pick(opt, btn));
+      else { btn.classList.add('shut'); btn.disabled = true; btn.append(el('em', '', choice.prompt ? '喊过了' : '试过了')); }
+      box.append(btn);
+      return btn;
+    });
+    const onKey = e => {
+      const i = ['1', '2', '3', '4'].indexOf(e.key);
+      if (i >= 0 && buttons[i] && open(choice, choice.opts[i], state)) pick(choice.opts[i], buttons[i]);
+    };
+    document.addEventListener('keydown', onKey);
+    // The first open option's own background is the countdown: when it fills, it fires.
+    timer = buttons[first].querySelector('.fill').animate(
+      [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+      { duration: CHOICE_MS, easing: 'linear', fill: 'forwards' });
+    timer.onfinish = () => pick(choice.opts[first], buttons[first]);
+    if (!choice.dialog) stage.classList.add('choosing');
+    sheet.classList.add('open');
+  });
+}
+
+/* ----- full-screen beats: the prompt you shout, what 小橙 says back, narration ----- */
+const BOT = '<svg class="bot" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 2h8v6H2zM2 8h1v2H2zM4 8h1v2H4zM7 8h1v2H7zM9 8h1v2H9z"/><path fill="#14110f" d="M4 4h1v2H4zM7 4h1v2H7z"/></svg>';
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+async function scene(spec) {
+  const box = $('scene');
+  box.innerHTML = '';
+  let hold = 900;
+  if (spec.say) box.append(el('p', 'term', spec.say));
+  if (spec.think) box.append(el('p', 'think', spec.think + '…'));
+  if (spec.alert) {
+    const a = el('div', 'alert');
+    a.append(el('b', '', spec.alert[0]), el('p', '', spec.alert[1]));
+    box.append(a);
+    hold = 1900;
+  }
+  if (spec.bot) {
+    const says = el('div', 'says'), p = el('p');
+    says.innerHTML = BOT;
+    p.append(el('small', '', '小橙'), spec.bot);
+    says.append(p);
+    box.append(says);
+    hold = Math.max(hold, 1500);
+  }
+  if (spec.big) box.append(el('p', 'big', spec.big));
+  if (spec.aside) box.append(el('p', 'aside', spec.aside));
+  const words = (spec.say || '') + (spec.bot || '') + (spec.big || '') + (spec.aside || '') + (spec.alert ? spec.alert[1] : '');
+  hold = Math.max(hold, 700 + 62 * words.length) / speed;   // longer lines get longer to be read
+  if (spec.brief) hold = 1000 / speed;                        // the clip that follows says it out loud anyway
+  box.classList.add('on');
+  await wait(hold);
+  box.classList.remove('on');
+}
+// Narration between scenes: the lines arrive one at a time.
+async function card(lines) {
+  const box = $('scene'), words = el('div', 'words');
+  box.innerHTML = '';
+  box.append(words);
+  box.classList.add('on');
+  for (const text of lines) {
+    words.append(el('p', '', text));
+    await wait((800 + 60 * text.length) / speed);
+  }
+  await wait(250);
+  box.classList.remove('on');
+}
+async function titleCard(ep) {
+  const box = $('scene'), p = el('p', 'epname');
+  box.innerHTML = '';
+  p.append(el('small', '', '第 ' + ep.n + ' 集'), ep.name);
+  box.append(p);
+  box.classList.add('on');
+  await wait(1500 / speed);
+  box.classList.remove('on');
+}
+async function reportMissing(ep, missing) {
+  const box = $('scene');
+  box.innerHTML = '';
+  box.append(el('p', 'aside', '第 ' + ep.n + ' 集还有 ' + missing.length + ' 个镜头没生成好：' + missing.join('、') + '。'));
+  box.classList.add('on');
+  await wait(3200);
+  box.classList.remove('on');
+}
+
+/* ----- an episode. `o.from` starts at that step; `o.preset` answers that step's choice without
+   asking (to try another sentence straight from the ending); `o.state` and `o.picks` carry what
+   was chosen, and what was shouted wrongly, before that step. ----- */
+let running = false;
+async function run(index, o = {}) {
+  if (running) return;
+  running = true;
+  const ep = EPISODES[index], from = o.from || 0;
+  const state = Object.assign({ tried: {} }, o.state), picks = Object.assign({}, o.picks);
+  state.tried = Object.assign({}, state.tried);
+  state.past = readStore().picks;                    // every finished episode's picks, by episode number
+  state.prev = state.past[ep.n - 1] || {};          // the previous episode's; empty when it was skipped
+  duel = !!(ep.flow.slice(0, from).filter(s => 'duel' in s).pop() || {}).duel;   // the last marker before the starting step
+  $('finale').hidden = true;
+  $('cover').hidden = true;
+  const missing = await findMissing(ep);
+  if (missing.length) { await reportMissing(ep, missing); $('cover').hidden = false; running = false; return; }
+  $('ep-no').textContent = '第 ' + ep.n + ' 集';
+  buildBars(ep.acts.length);
+  setMeter(ep, state);
+  if (!from) { prime(clipAfter(ep, -1)); await titleCard(ep); }
+
+  let act = -1, unit = 0;
+  const bar = ratio => setBar(act, (unit + ratio) / ep.acts[act].units);
+  for (let i = 0; i < ep.flow.length; i++) {
+    const step = ep.flow[i];
+    if (step.act) { setBar(act, 1); act++; unit = 0; continue; }
+    if (i < from) { if (step.clip) unit += step.branch ? 2 : 1; continue; }
+    const upNext = clipAfter(ep, i);
+    if ('duel' in step && step.duel !== duel) { duel = step.duel; setMeter(ep, state, duel); }   // the rival's bar goes up, or comes down
+    if (step.card) { prime(upNext); await card(given(step.card, state)); continue; }
+    if (step.beat) {
+      const spec = step.beat(state);
+      if (spec) { prime(upNext); await scene(spec); }
+      continue;
+    }
+    const choice = step.choice && ep.choices[step.choice];
+    const preset = i === from ? o.preset : null, again = i === from && (o.preset || o.retry);
+    let pick;
+    if (step.clip) {
+      pick = await playClip(step.clip, { bar, state, choice, preset, tail: again ? 3.5 : 0, upNext: step.branch ? null : upNext });
+      unit++;
+    } else {
+      // a choice with no clip of its own sits on another clip's last frame; coming back to it cold, put that picture up first
+      if (i === from && step.over && (current < 0 || videos[current].dataset.clip !== step.over)) await playClip(step.over, { state, tail: 2.5 });
+      pick = preset || await ask(choice, state);
+    }
+    if (!choice) continue;
+    // a wrong sentence plays out, ends where it began, and the question comes back with it struck out
+    for (;;) {
+      const had = context(ep, state);
+      state.tried[choice.id] = (state.tried[choice.id] || []).concat(pick.key);
+      if (pick.dead && pick.dead.lost) state.lost = true;
+      setMeter(ep, state, !!choice.prompt || !!pick.bill || !!state.lost);
+      prime(pick.clip || upNext);
+      if (choice.prompt) await scene({ say: pick.label, think: pick.think || '思考中', brief: !!pick.clip });
+      for (const spec of [].concat(pick.scene ? given(pick.scene, state) : [])) await scene(spec);   // one beat, or several in a row
+      if (pick.clip) await playClip(pick.clip, { bar: pick.again ? null : bar, state, upNext: pick.again || pick.dead ? null : upNext });
+      // the conversation is compacted once, the first time the context runs low
+      if (had > 30 && context(ep, state) <= 30) await scene({ alert: ['上下文不足', '正在压缩对话…'], bot: ep.compact || '压缩完成。' });
+      if (pick.dead) {
+        if (pick.dead.clip) await playClip(pick.dead.clip, { state });
+        running = false;
+        deadEnd(index, i, pick, picks, state);
+        return;
+      }
+      if (!pick.again) break;
+      pick = await ask(choice, state);
+    }
+    if (pick.clip) unit++;
+    state[step.choice] = pick.key;
+    picks[step.choice] = pick;
+  }
+  setBar(act, 1);
+  running = false;
+  ending(index, picks, state);
+}
+
+function action(label, cls, go) {
+  const b = el('button', cls, label);
+  b.type = 'button';
+  b.addEventListener('click', go);
+  $('fin-actions').append(b);
+  return b;
+}
+// What was chosen, and shouted wrongly, before step `at`: enough to start again from there.
+function before(ep, at, picks, state) {
+  const kept = {}, was = { tried: {} };
+  ep.asked.filter(b => b.at < at && picks[b.id]).forEach(b => {
+    kept[b.id] = picks[b.id];
+    was[b.id] = picks[b.id].key;
+    was.tried[b.id] = ((state.tried || {})[b.id] || []).slice();
+  });
+  return { picks: kept, state: was };
+}
+function remember(ep, state, final) {
+  const store = readStore(), tried = new Set(store.tried[ep.n] || []);
+  Object.entries(state.tried || {}).forEach(([id, keys]) => keys.forEach(k => tried.add(id + ':' + k)));
+  store.tried[ep.n] = [...tried];
+  if (final) store.picks[ep.n] = final;
+  writeStore(store);
+  return tried;
+}
+
+// A choice that loses the night.
+function deadEnd(index, at, pick, picks, state) {
+  const ep = EPISODES[index];
+  remember(ep, state);
+  $('fin-to').textContent = '第 ' + ep.n + ' 集 · 任务失败';
+  $('fin-title').textContent = pick.dead.title;
+  $('fin-stats').innerHTML = '';
+  $('fin-badges').innerHTML = '';
+  $('fin-bill').innerHTML = '';
+  $('fin-out').innerHTML = '';
+  $('fin-count').textContent = '';
+  $('fin-rows').innerHTML = '';
+  given(pick.dead.lines, state).forEach(text => $('fin-rows').append(el('p', 'fate', text)));
+  $('fin-actions').innerHTML = '';
+  const retry = action('回到那一刻，重新选', 'again', () => run(index, Object.assign({ from: at, retry: true }, before(ep, at, picks, state))));
+  action('从头再来', 'ghost', () => run(index));
+  $('fin-teaser').textContent = '';
+  $('finale').scrollTop = 0;
+  $('finale').hidden = false;
+  retry.focus();
+}
+
+function ending(index, picks, state) {
+  const ep = EPISODES[index], next = EPISODES[index + 1];
+  const tried = remember(ep, state, Object.fromEntries(ep.asked.filter(a => picks[a.id]).map(a => [a.id, picks[a.id].key])));
+  const out = ep.outcome(state, ep), went = tally(ep, state);
+  $('fin-to').textContent = '第 ' + ep.n + ' 集 · 任务完成';
+  $('fin-title').textContent = out.title;
+  const stats = $('fin-stats');
+  stats.innerHTML = '';
+  [[went.said, '句需求'], [went.wrong, '次变错'], [context(ep, state) + '%', '上下文剩余']]
+    .forEach(([value, label]) => { const d = el('div'); d.append(el('b', '', String(value)), el('span', '', label)); stats.append(d); });
+  const badges = $('fin-badges');
+  badges.innerHTML = '';
+  [out.badge].concat(out.badges || []).filter(Boolean).forEach(name => badges.append(el('span', '', '成就 · ' + name)));
+  const box = $('fin-out');
+  box.innerHTML = '';
+  out.lines.forEach(text => box.append(el('span', '', text)));
+  // the receipt: everything this run conjured, priced
+  const items = billOf(ep, state).concat(ep.extras || []), sum = items.reduce((n, [, price]) => n + price, 0), slip = $('fin-bill');
+  slip.innerHTML = '';
+  slip.append(el('h3', '', '本集账单'));
+  items.forEach(([name, price]) => { const p = el('p'); p.append(el('span', '', name), el('span', '', yuan(price))); slip.append(p); });
+  const all = el('p', 'sum'); all.append(el('span', '', '合计'), el('span', '', yuan(sum))); slip.append(all);
+  slip.append(el('small', '', '约等于 Peter ' + (sum / 3000).toFixed(1) + ' 个月的实习工资。琼姨说得对。'));
+  const total = ep.asked.reduce((n, a) => n + a.choice.opts.length, 0);
+  $('fin-count').textContent = '这一集有 ' + total + ' 个选项，你选过 ' + tried.size + ' 个。点任意一个，从那一刻重来。';
+  const rows = $('fin-rows');
+  rows.innerHTML = '';
+  ep.asked.forEach(a => {
+    const row = el('div', 'row', a.choice.question), pills = el('div', 'pills');
+    a.choice.opts.forEach(opt => {
+      const pill = el('button', 'pill' + (picks[a.id] === opt ? ' now' : tried.has(a.id + ':' + opt.key) ? ' tried' : ''), opt.label);
+      pill.type = 'button';
+      // keep what came before this moment; everything after it is asked again
+      pill.addEventListener('click', () => run(index, Object.assign({ from: a.at, preset: opt }, before(ep, a.at, picks, state))));
+      pills.append(pill);
+    });
+    row.append(pills);
+    rows.append(row);
+  });
+  $('fin-actions').innerHTML = '';
+  const first = next ? action('看第 ' + next.n + ' 集', 'again', () => run(index + 1)) : action('再玩一遍', 'again', () => run(index));
+  if (next) action('再玩一遍', 'ghost', () => run(index));
+  $('fin-teaser').textContent = ep.teaser || '';
+  $('finale').scrollTop = 0;
+  $('finale').hidden = false;
+  first.focus();
+}
+
+$('start').addEventListener('click', () => run(0));
+$('cover-ep').textContent = '第 1 集 · ' + EPISODES[0].name + ' · 共 ' + EPISODES.length + ' 集，每集约 ' + EPISODES[0].mins + ' 分钟';
+EPISODES.slice(1).forEach((ep, i) => {
+  const b = el('button', 'ghost', '看第 ' + ep.n + ' 集');
+  b.type = 'button';
+  b.addEventListener('click', () => run(i + 1));
+  $('jump').append(b);
+});
+const resume = () => { const v = videos[current]; if (v && v.paused && !v.ended && !v.dataset.held) v.play().catch(() => {}); };
+$('resume').addEventListener('click', resume);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume(); });
+const showSpeed = () => { $('speed').textContent = speed + '×'; };
+showSpeed();
+$('speed').addEventListener('click', () => {
+  speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+  showSpeed();
+  videos.forEach(v => { v.playbackRate = speed; });
+  try { localStorage.setItem('claude-xia-speed', String(speed)); } catch (e) { /* not remembered in a private window */ }
+});
+$('mute').addEventListener('click', () => {
+  const muted = $('mute').getAttribute('aria-pressed') !== 'true';
+  $('mute').setAttribute('aria-pressed', String(muted));
+  $('mute').setAttribute('aria-label', muted ? '打开声音' : '静音');
+  videos.forEach(v => { v.muted = muted; });
+});
+
+// The cover's own button says whether the episode's clips are all there.
+findMissing(EPISODES[0]).then(missing => {
+  if (missing.length) {
+    $('start').textContent = '还差 ' + missing.length + ' 个镜头';
+    $('problem').hidden = false;
+    $('problem').textContent = '这些镜头还没生成好：' + missing.join('、') + '。生成完成后刷新页面。';
+    return;
+  }
+  $('start').disabled = false;
+  $('start').textContent = '开始';
+  prime(clipAfter(EPISODES[0], -1));
+});
+</script>
+</body>
+</html>
