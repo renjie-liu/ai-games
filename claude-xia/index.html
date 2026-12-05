@@ -172,6 +172,11 @@ button { font: inherit; color: inherit; }
 .opt.shut > b { color: rgba(243, 237, 227, 0.3); }
 .opt.shut kbd { display: none; }
 .hint { margin: 10px 2px 0; font-size: 12.5px; color: rgba(243, 237, 227, 0.6); }
+/* episode 3: the thicker the fog, the less the sheet itself can be trusted */
+.opt em.rec { padding: 1px 8px; border: 1px solid var(--orange); border-radius: 20px; font-size: 11.5px; color: var(--orange-hot); box-shadow: 0 0 10px rgba(232, 118, 58, 0.6); }
+.choice.fog1 .opt:not(.shut):not(.picked) span { text-shadow: 2px 1px 0 rgba(232, 118, 58, 0.5), -2px -1px 0 rgba(120, 200, 255, 0.4); }
+.choice.fog2 .opt:not(.shut):not(.picked) span { text-shadow: 3px 2px 0 rgba(232, 118, 58, 0.6), -3px -2px 0 rgba(120, 200, 255, 0.5); animation: sway 3.2s ease-in-out infinite alternate; }
+@keyframes sway { from { transform: translateX(-1px); } to { transform: translateX(1.5px); } }
 
 /* a permission dialog is the same sheet, drawn as a dialog in the middle of the screen */
 .choice.dialog {
@@ -246,12 +251,14 @@ button { font: inherit; color: inherit; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
 .badges:empty { display: none; }
 .badges span { padding: 3px 9px; border: 1px solid var(--orange); border-radius: 20px; font-family: var(--mono); font-size: 12px; color: var(--orange-hot); }
+.badges span.locked { border-style: dashed; border-color: rgba(243, 237, 227, 0.3); color: var(--dim); }
 .receipt { margin: 16px 0 0; padding: 12px 14px 10px; background: var(--cream); color: var(--ink); font-family: var(--mono); font-size: 12.5px; line-height: 1.7; border-radius: 3px; }
 .receipt:empty { display: none; }
 .receipt h3 { margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px dashed rgba(20, 17, 15, 0.4); font-size: 12.5px; font-weight: 700; letter-spacing: 0.12em; text-align: center; }
 .receipt p { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
 .receipt p span:last-child { flex: none; font-variant-numeric: tabular-nums; }
 .receipt .sum { margin-top: 4px; padding-top: 6px; border-top: 1px dashed rgba(20, 17, 15, 0.4); font-weight: 700; }
+.receipt .all { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(20, 17, 15, 0.4); font-weight: 700; }
 .receipt small { display: block; margin-top: 4px; font-size: 11.5px; color: rgba(20, 17, 15, 0.62); }
 .outcome { margin: 14px 0 0; font-size: 14.5px; line-height: 1.75; color: rgba(243, 237, 227, 0.92); }
 .outcome:empty { display: none; }
@@ -266,6 +273,8 @@ button { font: inherit; color: inherit; }
 .pill:hover { border-color: var(--orange-hot); color: var(--cream); }
 .pill.tried { background: rgba(232, 118, 58, 0.2); border-color: transparent; color: var(--cream); }
 .pill.now { background: var(--orange); border-color: transparent; color: var(--ink); font-weight: 600; }
+.pill.fresh { border-style: dashed; }
+.pill.fresh::after { content: " · 没试过"; color: rgba(243, 237, 227, 0.45); }
 .ghost { width: 100%; height: 46px; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; background: none; font-size: 15px; cursor: pointer; }
 .ghost:hover { border-color: var(--orange-hot); }
 .jump { display: flex; gap: 8px; }
@@ -273,6 +282,7 @@ button { font: inherit; color: inherit; }
 .jump .ghost { flex: 1; }
 .teaser { margin: 14px 0 0; font-family: var(--mono); font-size: 12.5px; color: var(--dim); }
 .teaser:empty { display: none; }
+.nudge { display: inline-block; margin: 8px 0 0; font-family: var(--mono); font-size: 12.5px; color: var(--orange-hot); }
 
 @media (max-width: 860px) {
   .hall { grid-template-columns: 1fr; padding: 0; }
@@ -282,6 +292,7 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .choice, .scene, .opt, .sub, .note, .meter .track b { transition: none; }
   .term, .term::after, .think, .think::before, .says, .words p, .big, .alert, .meter.hit { animation: none; opacity: 1; }
+  .choice.fog2 .opt:not(.shut):not(.picked) span { animation: none; }
 }
 </style>
 </head>
@@ -349,6 +360,7 @@ button { font: inherit; color: inherit; }
         </div>
         <div id="fin-actions"></div>
         <p class="teaser" id="fin-teaser"></p>
+        <a class="nudge" id="fin-nudge" href="https://github.com/renjie-liu/ai-games" target="_blank" rel="noopener" hidden>想看下一集？去 GitHub 催更，或者提意见 →</a>
       </div>
     </div>
 
@@ -366,7 +378,7 @@ button { font: inherit; color: inherit; }
   <aside class="notes">
     <p>互动短剧试玩版。每次选择，都是一句你要喊出去的需求。</p>
     <p>喊得含糊，就会变出离谱的东西，然后改 prompt 重喊。每喊一次，左上角的上下文就少一截，账单多一笔。</p>
-    <p>限时 5 秒，不选就按第一句来。键盘按数字键也能选。右上角可以换播放速度。</p>
+    <p>每次选择限时 5 到 8 秒，选项越长给得越久，不选就按第一句来。键盘按数字键也能选。右上角可以换播放速度。</p>
     <p class="fine">原创恶搞剧情，非官方作品。画面和声音由 Seedance 2.5 生成，字幕是后加的。</p>
   </aside>
 </main>
@@ -413,6 +425,7 @@ function verdict(run) {
 const EPISODES = [
   {
     n: 1, name: '需求不明确', mins: 4,
+    gags: { 'suit:hero': '十米披风', 'weapon:any': '泡沫棒战士', 'net:net': '网管', 'perm:deny': '零信任' },
     teaser: '下一集：键盘侠。',
     compact: '压缩完成。提醒一下：你叫 Peter，穿橙色的是你。',
     extras: [['总结.md（没人要）', 0]],
@@ -546,6 +559,7 @@ const EPISODES = [
        fight choices feeds his progress bar (40% + 15% each, 85% at worst). Only waiting for him to
        finish takes it to 100%, and that option is the last one, so the countdown never lands on it. */
     n: 2, name: '键盘侠', mins: 4,
+    gags: { 'bug:green': '物理变绿', 'ride:car': '购物车司机', 'block:wall': '真·防火墙', 'stop:wait': '尊重心流' },
     teaser: '下一集：幻觉博士。',
     compact: '压缩完成。提醒一下：台上那个敲键盘的，是坏人。',
     rival: { label: '手写进度', start: 40, step: 15 },
@@ -678,6 +692,8 @@ const EPISODES = [
        option is the last one, so the countdown never lands on it. The right answer everywhere is
        the one that tests the thing first. */
     n: 3, name: '幻觉博士', mins: 4,
+    haze: true,   // from 38% the sheet marks a wrong answer as recommended; from 56% the options blur
+    gags: { 'bubbles:gone': '打了个勾', 'gap:bridge': '画饼', 'gap:jump': '它说能跳九米', 'real:see': '越看越多' },
     teaser: '下一集：提交记录。',
     compact: '压缩完成。我记得很清楚：我们在追一个吹泡泡的人。大概。',
     rival: { label: '幻觉浓度', start: 20, step: 9 },
@@ -831,9 +847,18 @@ EPISODES.forEach(ep => {
     ...ep.asked.flatMap(a => a.choice.opts.flatMap(o => [o.clip, o.dead && o.dead.clip]).filter(Boolean))])];
 });
 
-const CHOICE_MS = 5000;
+// A choice gets five seconds, and up to eight when there is more to read.
+const choiceSecs = (choice, state) => {
+  const chars = choice.opts.filter(opt => open(choice, opt, state)).reduce((n, opt) => n + opt.label.length, 0);
+  return Math.min(8, Math.max(5, Math.round(2.5 + 0.09 * chars)));
+};
 const SPEEDS = [1, 1.2, 1.5];
-let speed = 1.2;                       // clips, narration and beats all run at this pace
+let speed = 1.2;                       // the pace of the clips
+let readCap = 1.2;                     // text is read, not watched: 1.5× speeds the clips up, not the cards
+const pace = () => Math.min(speed, readCap);
+let now = null;                        // the episode being played
+// Badges for the wrong turns worth taking once. They are kept across runs; the missing ones show as blanks.
+const gagsOf = (ep, tried) => Object.entries(ep.gags || {}).map(([id, name]) => (tried.has(id) ? name : null));
 try { const saved = +localStorage.getItem('claude-xia-speed'); if (SPEEDS.includes(saved)) speed = saved; } catch (e) { /* default pace */ }
 /* Where each clip is cut in and out, in its own seconds: only dead air is cut. `hold` is the frame
    a choice waits on when the clip's own last frame is no picture to choose over. */
@@ -855,8 +880,8 @@ let bars = [], current = -1, raf = 0;
 function readStore() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
-    return { tried: s.tried || {}, picks: s.picks || {} };
-  } catch (e) { return { tried: {}, picks: {} }; }
+    return { tried: s.tried || {}, picks: s.picks || {}, bills: s.bills || {} };
+  } catch (e) { return { tried: {}, picks: {}, bills: {} }; }
 }
 function writeStore(s) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) { /* private window: the tally just resets */ }
@@ -1011,9 +1036,15 @@ function ask(choice, state) {
   return new Promise(resolve => {
     const sheet = $('choice'), box = $('opts');
     const first = Math.max(0, choice.opts.findIndex(opt => open(choice, opt, state)));
+    // coming back from an ending, nobody is racing: the sheet waits
+    const calm = !!(state && state.calm), secs = choiceSecs(choice, state);
+    const fog = now && now.haze && choice.rival && state ? rivalOf(now, state) : 0;
+    const then = !choice.prompt ? (first ? '就按第一个没试过的来。' : '就按第一个来。') : first ? '就喊第一句还没喊过的。' : '就喊第一句。';
     $('question').textContent = choice.question;
     $('detail').textContent = choice.detail || '';
-    $('hint').textContent = !choice.prompt ? (first ? '5 秒内不选，就按第一个没试过的来。' : '5 秒内不选，就按第一个来。') : first ? '5 秒内不选，就喊第一句还没喊过的。' : '5 秒内不选，就喊第一句。';
+    $('hint').textContent = calm ? '回看不计时，慢慢选。' : secs + ' 秒内不选，' + then + (fog >= 74 ? '小橙说它很有把握。' : '');
+    sheet.classList.toggle('fog1', fog >= 56 && fog < 74);
+    sheet.classList.toggle('fog2', fog >= 74);
     sheet.classList.toggle('dialog', !!choice.dialog);
     box.innerHTML = '';
     sheet.classList.remove('done');
@@ -1021,7 +1052,7 @@ function ask(choice, state) {
     const pick = async (opt, btn) => {
       if (settled) return;
       settled = true;
-      timer.cancel();
+      if (timer) timer.cancel();
       document.removeEventListener('keydown', onKey);
       btn.classList.add('picked');
       sheet.classList.add('done');
@@ -1039,6 +1070,7 @@ function ask(choice, state) {
       btn.querySelector('kbd').textContent = i + 1;
       if (open(choice, opt, state)) btn.addEventListener('click', () => pick(opt, btn));
       else { btn.classList.add('shut'); btn.disabled = true; btn.append(el('em', '', choice.prompt ? '喊过了' : '试过了')); }
+      if (fog >= 38 && i === first && opt.again && open(choice, opt, state)) btn.append(el('em', 'rec', '小橙推荐'));   // it only ever recommends a wrong one
       box.append(btn);
       return btn;
     });
@@ -1048,10 +1080,12 @@ function ask(choice, state) {
     };
     document.addEventListener('keydown', onKey);
     // The first open option's own background is the countdown: when it fills, it fires.
-    timer = buttons[first].querySelector('.fill').animate(
-      [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
-      { duration: CHOICE_MS, easing: 'linear', fill: 'forwards' });
-    timer.onfinish = () => pick(choice.opts[first], buttons[first]);
+    if (!calm) {
+      timer = buttons[first].querySelector('.fill').animate(
+        [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+        { duration: secs * 1000, easing: 'linear', fill: 'forwards' });
+      timer.onfinish = () => pick(choice.opts[first], buttons[first]);
+    }
     if (!choice.dialog) stage.classList.add('choosing');
     sheet.classList.add('open');
   });
@@ -1088,8 +1122,8 @@ async function scene(spec) {
   if (spec.big) box.append(el('p', 'big', spec.big));
   if (spec.aside) box.append(el('p', 'aside', spec.aside));
   const words = (spec.say || '') + (spec.bot || '') + (spec.big || '') + (spec.aside || '') + (spec.alert ? spec.alert[1] : '');
-  hold = Math.max(hold, 700 + 62 * words.length) / speed;   // longer lines get longer to be read
-  if (spec.brief) hold = 1000 / speed;                        // the clip that follows says it out loud anyway
+  hold = Math.max(hold, 700 + 62 * words.length) / pace();   // longer lines get longer to be read
+  if (spec.brief) hold = 1000 / pace();                      // the clip that follows says it out loud anyway
   box.classList.add('on');
   await wait(hold);
   box.classList.remove('on');
@@ -1102,7 +1136,7 @@ async function card(lines) {
   box.classList.add('on');
   for (const text of lines) {
     words.append(el('p', '', text));
-    await wait((800 + 60 * text.length) / speed);
+    await wait((800 + 60 * text.length) / pace());
   }
   await wait(250);
   box.classList.remove('on');
@@ -1113,7 +1147,7 @@ async function titleCard(ep) {
   p.append(el('small', '', '第 ' + ep.n + ' 集'), ep.name);
   box.append(p);
   box.classList.add('on');
-  await wait(1500 / speed);
+  await wait(1500 / pace());
   box.classList.remove('on');
 }
 async function reportMissing(ep, missing) {
@@ -1135,6 +1169,8 @@ async function run(index, o = {}) {
   const ep = EPISODES[index], from = o.from || 0;
   const state = Object.assign({ tried: {} }, o.state), picks = Object.assign({}, o.picks);
   state.tried = Object.assign({}, state.tried);
+  state.calm = !!(o.preset || o.retry);              // back from an ending: no countdowns on the way
+  now = ep;
   state.past = readStore().picks;                    // every finished episode's picks, by episode number
   state.prev = state.past[ep.n - 1] || {};          // the previous episode's; empty when it was skipped
   duel = !!(ep.flow.slice(0, from).filter(s => 'duel' in s).pop() || {}).duel;   // the last marker before the starting step
@@ -1231,12 +1267,14 @@ function remember(ep, state, final) {
 
 // A choice that loses the night.
 function deadEnd(index, at, pick, picks, state) {
-  const ep = EPISODES[index];
+  const ep = EPISODES[index], earned = (ep.gags || {})[ep.flow[at].choice + ':' + pick.key];
   remember(ep, state);
   $('fin-to').textContent = '第 ' + ep.n + ' 集 · 任务失败';
   $('fin-title').textContent = pick.dead.title;
   $('fin-stats').innerHTML = '';
   $('fin-badges').innerHTML = '';
+  if (earned) $('fin-badges').append(el('span', '', '成就 · ' + earned));
+  $('fin-nudge').hidden = true;
   $('fin-bill').innerHTML = '';
   $('fin-out').innerHTML = '';
   $('fin-count').textContent = '';
@@ -1264,6 +1302,7 @@ function ending(index, picks, state) {
   const badges = $('fin-badges');
   badges.innerHTML = '';
   [out.badge].concat(out.badges || []).filter(Boolean).forEach(name => badges.append(el('span', '', '成就 · ' + name)));
+  gagsOf(ep, tried).forEach(name => badges.append(el('span', name ? '' : 'locked', '成就 · ' + (name || '？？？'))));
   const box = $('fin-out');
   box.innerHTML = '';
   out.lines.forEach(text => box.append(el('span', '', text)));
@@ -1273,15 +1312,28 @@ function ending(index, picks, state) {
   slip.append(el('h3', '', '本集账单'));
   items.forEach(([name, price]) => { const p = el('p'); p.append(el('span', '', name), el('span', '', yuan(price))); slip.append(p); });
   const all = el('p', 'sum'); all.append(el('span', '', '合计'), el('span', '', yuan(sum))); slip.append(all);
-  slip.append(el('small', '', '约等于 Peter ' + (sum / 3000).toFixed(1) + ' 个月的实习工资。琼姨说得对。'));
+  // the least this episode can cost: the cheapest finishing answer at every choice
+  const price = list => (list || []).reduce((n, [, p]) => n + p, 0);
+  const floor = ep.asked.reduce((n, a) => n + Math.min(...a.choice.opts.filter(o => !o.again && !o.dead).map(o => price(o.bill))), price(ep.extras));
+  slip.append(el('small', '', '约等于 Peter ' + (sum / 3000).toFixed(1) + ' 个月的实习工资。' + (sum <= floor + 0.001 ? '这一集没法更省了。琼姨看完账单，只说了两个字：还行。' : '琼姨说得对。')));
+  // every episode's latest bill is kept; the last ending adds them up
+  const store = readStore();
+  store.bills[ep.n] = Math.round(sum * 10) / 10;
+  writeStore(store);
+  if (!next && EPISODES.every(e => e.n in store.bills)) {
+    const spent = Math.round(EPISODES.reduce((n, e) => n + store.bills[e.n], 0) * 10) / 10, row = el('p', 'all');
+    row.append(el('span', '', EPISODES.length + ' 集累计'), el('span', '', yuan(spent)));
+    slip.append(row, el('small', '', EPISODES.length + ' 集下来，烧掉 Peter ' + (spent / 3000).toFixed(1) + ' 个月的实习工资。他的实习期一共六个月。'));
+  }
+  $('fin-nudge').hidden = !!next;
   const total = ep.asked.reduce((n, a) => n + a.choice.opts.length, 0);
-  $('fin-count').textContent = '这一集有 ' + total + ' 个选项，你选过 ' + tried.size + ' 个。点任意一个，从那一刻重来。';
+  $('fin-count').textContent = '这一集有 ' + total + ' 个选项，你选过 ' + tried.size + ' 个。点哪一个，就回到那一刻改选它；回看不计时。';
   const rows = $('fin-rows');
   rows.innerHTML = '';
   ep.asked.forEach(a => {
     const row = el('div', 'row', a.choice.question), pills = el('div', 'pills');
     a.choice.opts.forEach(opt => {
-      const pill = el('button', 'pill' + (picks[a.id] === opt ? ' now' : tried.has(a.id + ':' + opt.key) ? ' tried' : ''), opt.label);
+      const pill = el('button', 'pill' + (picks[a.id] === opt ? ' now' : tried.has(a.id + ':' + opt.key) ? ' tried' : ' fresh'), opt.label);
       pill.type = 'button';
       // keep what came before this moment; everything after it is asked again
       pill.addEventListener('click', () => run(index, Object.assign({ from: a.at, preset: opt }, before(ep, a.at, picks, state))));
