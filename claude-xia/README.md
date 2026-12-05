@@ -1,6 +1,6 @@
 # Claude 侠 (Claude Xia)
 
-An interactive parody drama in Chinese: vertical video, timed choices, three episodes.
+An interactive parody drama in Chinese: vertical video, timed choices, four episodes.
 Play it at <https://renjie-liu.github.io/ai-games/claude-xia/> with the sound on. It is made for a phone held upright and also works on a desktop.
 
 An unofficial parody with an original story and cast. It is not affiliated with Anthropic.
@@ -16,10 +16,11 @@ An unofficial parody with an original story and cast. It is not affiliated with 
 - 大多数选择是一句你要喊出去的需求。喊得含糊，就会变出离谱的东西，然后回到同一刻，换一句重喊。
 - 每次选择限时 5 到 8 秒，选项越长给得越久；不选就按第一个没试过的来。键盘按数字键也能选。
 - 左上角的“上下文”每喊一句少一截，掉到 30% 会压缩一次对话。每变一样东西都记在账上，结尾出明细账单。
-- 第 2、3 集多一条对手的进度条：喊错一句，它就涨一截。第 3 集的幻觉浓度高了以后，选项栏本身也不能全信：小橙推荐的那个一定是错的。
+- 第 2、3、4 集多一条对手的进度条：喊错一句，它就涨一截。第 3 集的幻觉浓度高了以后，选项栏本身也不能全信：小橙推荐的那个一定是错的。
+- 第 4 集里本周用量已经用完，变不出新东西，只能把前三集变过的东西取回来。开头那张记录卡，列的是你自己在前三集喊错变出来的东西；没玩过前三集就列默认的三样。
 - 默认 1.2 倍速，右上角可以切换。文字卡最快按 1.2 倍走，开 1.5 倍也来得及看。
 - 看完一集后，在结尾页点任意一个选项，就回到那一刻改选它，不用重看整集；回看时不计时。没试过的选项用虚线标出来。
-- 每集有 4 个要走一次弯路才能拿到的成就，拿到了就一直留着，没拿到的显示成“？？？”。三集都通关后，第 3 集的账单会多一行三集累计。
+- 每集有 4 个要走一次弯路才能拿到的成就，拿到了就一直留着，没拿到的显示成“？？？”。四集都通关后，第 4 集的账单会多一行四集累计。
 
 ## 现在有什么
 
@@ -28,10 +29,11 @@ An unofficial parody with an original story and cast. It is not affiliated with 
 | 第 1 集《需求不明确》 | 约 3 分 20 秒 | 6 次，其中 4 次是喊需求 |
 | 第 2 集《键盘侠》 | 约 3 分 10 秒 | 4 次，都是喊需求 |
 | 第 3 集《幻觉博士》 | 约 3 分 10 秒 | 4 次，其中 3 次是喊需求 |
+| 第 4 集《提交记录》 | 约 3 分钟 | 4 次，其中 3 次是喊需求 |
 
 时长按默认的 1.2 倍速、每处喊错一次计。每句都喊对大约 2 分半，每句都喊错大约 4 分钟。
 
-每集各有一个会输的选项，可以回到那一刻重选。第 1 集里选过“总是允许”的话，第 2、3 集里小橙会不经你同意替你回消息。
+每集各有一个会输的选项，可以回到那一刻重选。第 1 集里选过“总是允许”的话，第 2、3 集里小橙会不经你同意替你回消息；第 4 集里有两句话，会跟着你在第 1 集试没试过骑手服、点没点过“总是允许”而变。
 
 ## 怎么做出来的
 
@@ -45,7 +47,8 @@ An unofficial parody with an original story and cast. It is not affiliated with 
 - 第 1 集的面罩是两片斜向的大镜片，第 2 集起是两个竖直的圆角矩形。剧情里的说法是小橙连夜把战衣更新到了 1.0.1。
 - 个别镜头和设计有出入，比如第 3 集的钢桥是顺着街道架的，没有横跨两栋楼。
 - 网络慢的时候，切镜头会出现“加载中”，要等几秒。
-- 第 4 集还没有做，故事停在第 3 集的结尾。
+- 第 4 集里，窗边的替身看起来只是一个橙色的充气人，看不出战衣的细节；个别镜头里人物站的位置和上一个镜头对不上。
+- 故事目前停在第 4 集的结尾。
 
 ## 反馈
 

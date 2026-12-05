@@ -422,6 +422,15 @@ function verdict(run) {
     : ['全错一遍', '每个错的你都喊了一遍。你是在做回归测试吧？'];
   return { title, line, badge: run.wrong === 0 ? '一句到位' : share >= 1 ? '回归测试员' : '' };
 }
+// What was ever shouted in an earlier episode, in any run: the store keeps `choice:key` for each episode.
+const ever = (s, n, id) => ((s.ever || {})[n] || []).includes(id);
+const optOf = (n, id) => { const [c, k] = id.split(':'), ch = EPISODES[n - 1].choices[c]; return ch && ch.opts.find(o => o.key === k); };
+const slips = s => [1, 2, 3].reduce((sum, n) => sum + ((s.ever || {})[n] || []).filter(id => (optOf(n, id) || {}).again).length, 0);
+// Three lines of the record 屠主编 holds: one thing the player really got wrong in each earlier episode,
+// or that episode's stock mistake when it was skipped or played clean.
+const STOCK = { 1: 'suit:hero', 2: 'ride:car', 3: 'gap:bridge' };
+const made = (n, id) => { const opt = optOf(n, id); return opt && opt.again && opt.clip && opt.bill ? opt.bill[0][0] : null; };
+const logOf = s => [1, 2, 3].map(n => ((s.ever || {})[n] || []).map(id => made(n, id)).find(Boolean) || made(n, STOCK[n]));
 const EPISODES = [
   {
     n: 1, name: '需求不明确', mins: 4,
@@ -824,6 +833,146 @@ const EPISODES = [
         lines: [verdict(run).line, '幻觉浓度最高到了 ' + at + '%。', '小橙承认，它今天说的话有四成是编的。账单上的数字，十成是真的。'] });
     },
   },
+  {
+    /* The record: the week's quota is spent, so nothing new can be made. Every sentence checks out
+       something committed in episodes 1 to 3 (at a tenth of its price: a cache hit) or rewrites the
+       record itself. 屠主编 is live the whole time, so every sentence is whispered behind her back, and
+       every wrong answer feeds her bar (30% + 8% each, 94% at worst). Only putting the suit on in front
+       of her camera takes it to 100%, and that option is the last one, so the countdown never lands on it. */
+    n: 4, name: '提交记录', mins: 4,
+    gags: { 'gate:last': '上次是哪次', 'beside:pm': '不在', 'record:boss': '甩锅', 'beside:self': '上热搜了' },
+    teaser: '周一，用量重置。',
+    compact: '压缩完成。重点只有一条：别让那个戴红眼镜的看见战衣。',
+    rival: { label: '曝光进度', start: 30, step: 8 },
+    extras: [['新的生成（本周已无额度）', 0]],
+    flow: [
+      { act: '门口' },
+      { card: ['第二天早上。', '屠主编说到做到。'] },
+      { card: s => ['她手里的那份记录，长这样：'].concat(logOf(s).map(name => '· ' + name), ['提交人一栏，全是同一个人。']) },
+      { clip: 'gate', duel: true, choice: 'gate' },
+      { act: '重名' },
+      { beat: s => ({ bot: '骑手服已归还。头盔上的划痕不是我弄的。',
+          aside: ever(s, 1, 'suit:low') ? '这一套，你第一天就试过。当时你说：撤销。' : '这一套你没试过。它说，是另一条分支上的你提交的。' }) },
+      { card: ['九点零五分，工位。'] },
+      { clip: 'desk' },
+      { card: ['十分钟后，前台打来电话：', '“有位自称媒体的女士，已经自己上去了。”'] },
+      { clip: 'corner', choice: 'beside' },
+      { act: '提交记录' },
+      { clip: 'log', choice: 'record' },
+      { choice: 'own', over: 'l_co' },
+      { clip: 'allow', duel: false },
+      // what was clicked at the permission prompt in episode 1
+      { beat: s => ((s.past[1] || {}).perm === 'always'
+          ? { bot: '更正：他只点过一次“总是允许”。后面的，都是我自己点的。', aside: '第 1 集的那一下，到今天还在生效。' }
+          : { bot: '属实。他每次都点。平均用时 0.4 秒。', aside: '没有一次是看完才点的。' }) },
+      { act: '尾声' },
+      { card: ['当天晚上。', '屠主编嘴上说没新闻。', '标题还是发了。'] },
+      { clip: 'home' },
+      { beat: () => ({ bot: '已为您打开全部改动：4,216 行。预计阅读时间：到周一。', aside: '周一，用量重置。' }) },
+    ],
+    choices: {
+      gate: { question: '她认得灰卫衣和黑框眼镜。小声说：取回什么？', prompt: true, rival: true, opts: [
+        { key: 'last',  label: '把上次那个取回来！', again: true, clip: 'g_cloud', think: '检出最近一次提交', bill: [['乌云（缓存命中）', 4.5]] },
+        { key: 'suit',  label: '取战衣！', again: true, clip: 'g_suit', think: '检出战衣', bill: [['战衣 1.0.1（缓存命中）', 199.9]] },
+        { key: 'rider', label: '取第一天那套外卖骑手服！', clip: 'g_rider', think: '检出第 1 天', bill: [['外卖骑手服（缓存命中）', 12]] },
+      ]},
+      beside: { question: '她背过身去了。你有几秒钟。小声说：', prompt: true, rival: true, opts: [
+        { key: 'pm',    label: '取那个充气的产品经理！', again: true, clip: 'p_pm', think: '检出充气产品经理', bill: [['充气产品经理（缓存命中）', 49.9]] },
+        { key: 'empty', label: '取战衣，让它自己站在我旁边！', again: true, clip: 'p_empty', think: '检出战衣（不含人）', bill: [['战衣 1.0.1（缓存命中，空的）', 199.9]] },
+        { key: 'two',   label: '取战衣，套在充气产品经理身上，放到窗边！', clip: 'p_two', think: '照做中', bill: [['战衣 + 充气产品经理（缓存命中）', 249.8]] },
+        { key: 'self',  label: '取战衣！', clip: 'p_self', think: '检出战衣',
+          dead: { lost: true, title: '全网直播', lines: ['你当着直播镜头，穿上了战衣。', '同时在线四十万人，每个人都截了图。', '小橙说，从传播数据看，这是你最成功的一次提交。'] } },
+      ]},
+      record: { question: '她把平板举给观众看。小声说：', prompt: true, rival: true, opts: [
+        { key: 'delete', label: '把提交记录全删了！', again: true, clip: 'l_delete', think: '删除本地记录', bill: [['删除本地记录（已撤销）', 0.3]] },
+        { key: 'boss',   label: '把提交人改成别人！', again: true, clip: 'l_boss', think: '寻找“别人”', bill: [['改写历史（已回滚）', 6.6]] },
+        { key: 'co',     label: '每条提交加一行：共同作者，小橙。', clip: 'l_co', think: '补上署名', bill: [['补署名', 0.4]] },
+      ]},
+      own: { question: '麦总：“等等。所以这些，一行都不是你写的？”', rival: true, opts: [
+        { key: 'mine',   label: '当然是我写的！', again: true,
+          scene: [{ say: '当然是我写的！', aside: '屠主编的镜头，立刻转了回来。' }, { bot: '我可以作证：他写不出来。', aside: '它是在帮你。大概。' }] },
+        { key: 'prompt', label: '我写了需求。', again: true,
+          scene: s => ({ say: '我写了需求。',
+            bot: slips(s) ? '准确地说，是喊的。前三集，一共喊错 ' + slips(s) + ' 句。' : '准确地说，是喊的。前三集一句都没喊错，这本身就很可疑。',
+            aside: '屠主编把这句话记了下来。' }) },
+        { key: 'none',   label: '一行都不是。我只负责点“允许”。' },
+      ]},
+    },
+    lines: {
+      gate:      [{ who: '屠主编', text: '各位，我就在他公司门口。灰卫衣，黑框眼镜，他一来我就认得。', t0: 0.4, t1: 6.1 },
+                  { who: '小橙', text: '本周用量已用完。不过提交过的东西，都还能取回。', t0: 8.3, t1: 12.6 }],
+      desk:      [{ who: '麦总', text: '彼得！昨晚新闻里那个提交人，是不是你？', t0: 1.9, t1: 5.0 },
+                  { who: 'Peter', text: '……重名。', t0: 5.9, t1: 6.7 },
+                  { who: '麦总', text: '我想也是。你改个 bug 都要三天。', t0: 8.0, t1: 10.5 }],
+      corner:    [{ who: '屠主编', text: '彼得·巴克！你就是那个橙色的家伙。', t0: 3.0, t1: 5.8 },
+                  { who: 'Peter', text: '我不是。', t0: 7.1, t1: 8.0 },
+                  { who: '屠主编', text: '好。那你让他现在站到你旁边。', t0: 8.6, t1: 11.6 }],
+      home:      [{ who: 'Peter', text: '现在全网都知道，我一行都没写。', t0: 0.5, t1: 2.9 },
+                  { who: '琼姨', text: '谁写的不要紧。签的是谁的名字，出了事就找谁。', t0: 5.0, t1: 10.0 },
+                  { who: '琼姨', text: '所以它写的每一行，你都得看。', t0: 11.1, t1: 13.7 }],
+      g_cloud:   [{ who: 'Peter', text: '把上次那个取回来！', t0: 0.5, t1: 1.9 },
+                  { who: '小橙', text: '已取回最近一次提交。小乌云。', t0: 4.1, t1: 6.8 },
+                  { who: 'Peter', text: '不是这个！', t0: 7.2, t1: 8.6 }],
+      g_rider:   [{ who: 'Peter', text: '取第一天那套外卖骑手服！', t0: 0.7, t1: 2.4 },
+                  { who: '屠主编', text: '送外卖的，快进去，别挡镜头。', t0: 6.5, t1: 8.7 },
+                  { who: '小橙', text: '我说过。本市最不引人注意的造型。', t0: 10.8, t1: 14.0 }],
+      log:       [{ who: '屠主编', text: '好，他不是你。那这个怎么解释？', t0: 0.6, t1: 3.5 },
+                  { who: '屠主编', text: '每一条，提交人都是彼得·巴克！', t0: 5.2, t1: 8.1 }],
+      p_empty:   [{ who: 'Peter', text: '取战衣，让它自己站在我旁边！', t0: 0.3, t1: 2.2 },
+                  { who: 'Peter', text: '……撤销。', t0: 6.9, t1: 7.7 }],
+      p_two:     [{ who: 'Peter', text: '取战衣，套在充气产品经理身上，放到窗边！', t0: 0.5, t1: 4.0 },
+                  { who: 'Peter', text: '他在那儿。', t0: 6.8, t1: 7.7 },
+                  { who: '屠主编', text: '他真的在！他怎么一直挥手？', t0: 8.4, t1: 10.6 },
+                  { who: 'Peter', text: '……他比较热情。', t0: 11.3, t1: 12.2 }],
+      p_self:    [{ who: 'Peter', text: '取战衣！', t0: 0.5, t1: 1.3 },
+                  { who: '屠主编', text: '各位！看到了吗！就是他！', t0: 6.0, t1: 8.0 }],
+      g_suit:    [{ who: 'Peter', text: '取战衣！', t0: 0.9, t1: 1.7 },
+                  { who: '小橙', text: '已取回战衣。提醒：她要找的就是这一位。', t0: 4.1, t1: 7.3 },
+                  { who: 'Claude 侠', text: '……撤销。', t0: 7.5, t1: 8.2 }],
+      l_boss:    [{ who: 'Peter', text: '把提交人改成别人！', t0: 0.5, t1: 1.8 },
+                  { who: '屠主编', text: '麦总？提交人怎么变成你了？', t0: 4.7, t1: 7.1 },
+                  { who: '麦总', text: '我？我连终端都不会开！', t0: 8.8, t1: 10.9 }],
+      allow:     [{ who: '屠主编', text: '只会点允许的实习生。没新闻了，收工。', t0: 0.3, t1: 3.4 },
+                  { who: '麦总', text: '那我还雇你干什么？', t0: 7.0, t1: 8.2 },
+                  { who: 'Peter', text: '……点允许。', t0: 10.2, t1: 11.0 }],
+      p_pm:      [{ who: 'Peter', text: '取那个充气的产品经理！', t0: 0.1, t1: 1.7 },
+                  { who: '充气产品经理', text: '在吗？在吗？', t0: 4.2, t1: 6.0 },
+                  { who: '屠主编', text: '不在！没看见我在直播吗！', t0: 6.1, t1: 8.0 }],
+      l_delete:  [{ who: 'Peter', text: '把提交记录全删了！', t0: 0.1, t1: 1.4 },
+                  { who: 'Peter', text: '……撤销。', t0: 7.0, t1: 7.7 }],
+      l_co:      [{ who: 'Peter', text: '每条提交加一行：共同作者，小橙。', t0: 0.3, t1: 3.4 },
+                  { who: '屠主编', text: '共同作者……小橙？小橙是谁？', t0: 5.1, t1: 8.3 },
+                  { who: 'Peter', text: '一个 AI。东西都是它写的。', t0: 10.3, t1: 12.8 }],
+    },
+    notes: {
+      gate:      [{ t0: 6.3, t1: 8.1, text: '本周用量：100%。周一重置。' }],
+      desk:      [{ t0: 6.8, t1: 7.9, text: '重名概率：0.0003%。' }],
+      corner:    [{ t0: 0.4, t1: 2.8, text: '直播在线人数：40 万。' }],
+      home:      [{ t0: 13.9, t1: 16.0, text: '待审阅改动：4,216 行。' }],
+      g_cloud:   [{ t0: 2.2, t1: 3.9, text: '“上次那个”：指向最近一次提交。' }],
+      g_rider:   [{ t0: 3.0, t1: 5.6, text: '检出：第 1 天 · 外卖骑手服。缓存命中。' }],
+      log:       [{ t0: 8.4, t1: 10.6, text: '提交 41 条。提交人：1 位。' }],
+      p_empty:   [{ t0: 4.4, t1: 6.7, text: '已取回战衣。里面没有人。' }],
+      p_two:     [{ t0: 4.3, t1: 6.5, text: '放置位置：窗边，逆光。充气痕迹：不明显。' }, { t0: 12.6, t1: 15.0, text: '已归还。她没来得及走近。' }],
+      p_self:    [{ t0: 2.2, t1: 5.6, text: '已取回战衣。穿着合身。' }],
+      g_suit:    [{ t0: 2.0, t1: 3.9, text: '战衣 1.0.1：缓存命中。' }],
+      l_boss:    [{ t0: 2.0, t1: 4.5, text: '最近的联系人：麦总。已改为提交人。' }, { t0: 11.0, t1: 12.0, text: '对方已申诉。已回滚。' }],
+      allow:     [{ t0: 3.7, t1: 6.7, text: '直播已结束。观看人数：41 万。' }],
+      p_pm:      [{ t0: 8.2, t1: 10.0, text: '弹幕：她旁边那个光头是谁？' }],
+      l_delete:  [{ t0: 3.0, t1: 6.8, text: '已删除本地记录。她手里那份在远端。直播间有人截到了图。' }],
+      l_co:      [{ t0: 3.6, t1: 5.0, text: '已补署名：Co-Authored-By: 小橙。' }, { t0: 12.9, t1: 14.0, text: '严格来说，这是事实。' }],
+    },
+    outcome: (s, ep) => {
+      const run = tally(ep, s), at = rivalOf(ep, s), own = s.tried.own || [];
+      return Object.assign(verdict(run), {
+        badges: [at >= 78 && '差点上热搜', own.length === 1 && '实话实说'].filter(Boolean),
+        lines: [verdict(run).line, '曝光进度最高到了 ' + at + '%。', '屠主编当晚的标题：《Claude 侠背后的男人，只会点“允许”》。',
+          // what hiding the suit bought: she has the name on the commits, not the face under the hood
+          at >= 78 ? '她没拍到你穿战衣。但直播间已经有人在问：窗边那位，为什么一直在挥手。'
+            : at >= 46 ? '她没拍到你穿战衣。不过有几位观众截了图，正在一帧一帧地看。'
+            : '她没拍到你穿战衣。在她的报道里，Claude 侠另有其人。'] });
+    },
+  },
 ];
 const LINES = {}, NOTES = {};
 EPISODES.forEach(ep => {
@@ -1172,6 +1321,7 @@ async function run(index, o = {}) {
   state.calm = !!(o.preset || o.retry);              // back from an ending: no countdowns on the way
   now = ep;
   state.past = readStore().picks;                    // every finished episode's picks, by episode number
+  state.ever = readStore().tried;                    // every `choice:key` ever answered, by episode number
   state.prev = state.past[ep.n - 1] || {};          // the previous episode's; empty when it was skipped
   duel = !!(ep.flow.slice(0, from).filter(s => 'duel' in s).pop() || {}).duel;   // the last marker before the starting step
   $('finale').hidden = true;
